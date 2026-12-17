@@ -174,7 +174,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div id="knownList"></div>
       <label class="small"><input type="checkbox" id="autoConn"> 자동 연결 (앱을 열 때 · 연결이 끊겼을 때)</label>
       <p id="autoSupport" class="small muted" style="margin:0 0 8px"></p>
-      <label class="small"><input type="checkbox" id="onlyEwd"> EW-D 기기만 추가 (이름이 EW-D / EWD로 시작하는 기기만 보여요)</label>
+      <label class="small"><input type="checkbox" id="onlyEwd"> 젠하이저 기기만 추가 (젠하이저 제조사 번호 · EW-D 이름으로 걸러요)</label>
     </div>
 
     <div class="panel">
@@ -190,7 +190,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         <li>수신기 전원이 켜져 있는지, 너무 멀지 않은지 확인하세요.</li>
         <li><b>Smart Assist 앱이나 다른 폰·태블릿이 이미 연결</b>돼 있으면 안 보여요. 그 앱을 완전히 꺼 주세요.</li>
         <li>수신기 메뉴에서 블루투스가 꺼져 있지 않은지 확인하세요.</li>
-        <li>목록이 비어 있으면 수신기 이름이 EW-D로 시작하지 않을 수 있어요. 위의 "EW-D 기기만 추가"를 끄고 다시 찾아보세요.</li>
+        <li>목록이 비어 있으면 수신기가 젠하이저 번호를 광고하지 않거나 이름이 EW-D로 시작하지 않을 수 있어요. 위의 "젠하이저 기기만 추가"를 끄고 다시 찾아보세요.</li>
         <li>아이패드·아이폰은 <b>Bluefy</b>, 컴퓨터·안드로이드는 <b>Chrome/Edge</b>에서만 돼요.</li>
       </ul>
     </details>
@@ -306,6 +306,7 @@ const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.pre
 const STD_SERVICES = [
   '0000180f-0000-1000-8000-00805f9b34fb', // Battery Service (표준)
   '0000180a-0000-1000-8000-00805f9b34fb', // Device Information (표준)
+  '0000fdce-0000-1000-8000-00805f9b34fb', // 0xFDCE: Bluetooth SIG가 SENNHEISER electronic에 부여한 회원 서비스 번호
 ];
 const DEFAULT_PROFILE = {
   name: '기본(표준 배터리 서비스만)',
@@ -375,27 +376,43 @@ function bleBlocked(){
   return false;
 }
 
-/* EW-D 기기만: 선택 창은 이름 앞부분으로만 거를 수 있어서 흔한 표기를 모두 넣고, 고른 뒤 한 번 더 확인 */
+/* 젠하이저 기기만 찾기
+   Bluetooth SIG 공식 목록(assigned numbers) 기준:
+   - 제조사 번호(Company ID) 0x0494 = SENNHEISER electronic GmbH & Co. KG
+   - 회원 서비스 번호 0xFDCE       = SENNHEISER electronic GmbH & Co. KG
+   EW-D가 실제로 어느 쪽을 광고에 싣는지는 확인 전이라 둘 다 + 이름(EW-D…)으로 거름 */
+const SENN_COMPANY = 0x0494;
+const SENN_SERVICE = '0000fdce-0000-1000-8000-00805f9b34fb';
 const EWD_PREFIXES = ['EW-D', 'EWD', 'EW D', 'EW_D', 'Ew-D', 'Ewd', 'EwD', 'ew-d', 'ewd'];
-const isEwd = name => /^\s*ew[\s_-]?d/i.test(name || '');
+const isEwd = name => /^\s*ew[\s_-]?d/i.test(name || '') || /sennheiser/i.test(name || '');
 const onlyEwd = () => load(LS.onlyEwd, true);
-const allowed = k => !onlyEwd() || isEwd(k.name);
+const allowed = k => !onlyEwd() || k.senn || isEwd(k.name);
+function sennFilters(withMaker){
+  const f = [{ services: [SENN_SERVICE] }, ...EWD_PREFIXES.map(namePrefix => ({ namePrefix }))];
+  if (withMaker) f.unshift({ manufacturerData: [{ companyIdentifier: SENN_COMPANY }] });
+  return f;
+}
 
 /** 브라우저 기기 선택 창으로 스캔 → 고른 기기 연결 */
 async function pickDevice(exactName){
   if (bleBlocked()) return;
-  const filters = exactName ? [{ name: exactName }] : onlyEwd() ? EWD_PREFIXES.map(namePrefix => ({ namePrefix })) : null;
-  const opts = filters ? { filters, optionalServices: allServices() } : { acceptAllDevices: true, optionalServices: allServices() };
+  const ask = filters => navigator.bluetooth.requestDevice(filters
+    ? { filters, optionalServices: allServices(), ...(filters.some(f => f.manufacturerData) ? { optionalManufacturerData: [SENN_COMPANY] } : {}) }
+    : { acceptAllDevices: true, optionalServices: allServices() });
   let device;
-  try { device = await navigator.bluetooth.requestDevice(opts); }
-  catch(e){
+  try {
+    if (exactName) device = await ask([{ name: exactName }]);
+    else if (!onlyEwd()) device = await ask(null);
+    else {
+      // 제조사 번호로 거르기를 지원하지 않는 브라우저면 서비스 번호·이름으로만
+      try { device = await ask(sennFilters(true)); }
+      catch(e){ if (e.name !== 'TypeError' && e.name !== 'NotSupportedError') throw e; device = await ask(sennFilters(false)); }
+    }
+  } catch(e){
     if (e.name === 'NotFoundError') return; // 사용자가 창을 닫음
     say('스캔을 열지 못했어요: ' + e.message); return;
   }
-  if (onlyEwd() && !isEwd(device.name)){
-    say(`"${device.name || '이름 없는 기기'}"는 EW-D 기기가 아니라서 추가하지 않았어요.\n다른 기기도 쓰려면 ⚙ 설정에서 "EW-D 기기만 추가"를 꺼 주세요.`);
-    return;
-  }
+  device._senn = onlyEwd() && !exactName; // 젠하이저 필터로 찾은 기기
   await connectDevice(device);
 }
 const connectNew = () => pickDevice();
@@ -440,7 +457,9 @@ async function connectDevice(device, quiet){
 
 function remember(device){
   known = known.filter(k => k.id !== device.id);
-  known.unshift({ id: device.id, name: device.name || '이름 없는 기기', last: Date.now() });
+  const prev = known.find(k => k.id === device.id);
+  known = known.filter(k => k.id !== device.id);
+  known.unshift({ id: device.id, name: device.name || '이름 없는 기기', last: Date.now(), senn: !!(device._senn || prev?.senn) });
   save(LS.known, known);
   sysDevices.set(device.id, device);
 }

@@ -183,6 +183,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
+      <div class="row small muted">앱 버전: 2026-12-17 (연결 진단 포함)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -1160,6 +1161,17 @@ $('#autoSupport').textContent = PREVIEW || !hasBle ? '' : canAutoOnOpen()
 if (!PREVIEW && hasBle && !canAutoOnOpen() && known.length) setAutoMsg('');
 autoConnectAll(true);
 
+/* ---------------------------- 새 버전 알림 ---------------------------- */
+function showUpdateBar(){
+  if ($('#updBar')) return;
+  const b = document.createElement('div');
+  b.id = 'updBar'; b.className = 'banner warn';
+  b.innerHTML = '<b>새 버전이 있어요.</b> 새로고침하면 적용돼요. (새로고침하면 수신기 연결이 잠깐 끊겨요. 자동으로 안 붙으면 메인 화면의 수신기 버튼을 눌러 주세요)<div class="row" style="margin-top:8px"><button class="primary" id="btnUpd">지금 새로고침</button><button class="ghost" id="btnUpdLater">나중에</button></div>';
+  $('main').prepend(b);
+  $('#btnUpd').onclick = () => location.reload();
+  $('#btnUpdLater').onclick = () => b.remove();
+}
+
 /* ---------------------------- 오프라인 ---------------------------- */
 const offChip = $('#offChip');
 function setOff(cls, txt, tip){ offChip.style.color = cls === 'ok' ? 'var(--ok)' : cls === 'no' ? 'var(--danger)' : 'var(--amber)'; offChip.textContent = txt + ' — ' + tip; }
@@ -1176,7 +1188,14 @@ async function checkOffline(){
 }
 addEventListener('online', checkOffline); addEventListener('offline', checkOffline);
 if (!PREVIEW && 'serviceWorker' in navigator && location.protocol !== 'file:'){
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(checkOffline).catch(checkOffline);
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.update().catch(() => {});                       // 열 때마다 새 버전 확인
+    setInterval(() => reg.update().catch(() => {}), 10 * 60 * 1000);
+    return navigator.serviceWorker.ready;
+  }).then(checkOffline).catch(checkOffline);
+  // 새 버전이 설치되면 알림 (연결이 끊기지 않게 자동 새로고침은 하지 않음)
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBar(); });
   navigator.serviceWorker.addEventListener('controllerchange', checkOffline);
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'cached') checkOffline(); });
   // 저장 공간이 부족해도 브라우저가 지우지 않도록 요청

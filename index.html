@@ -35,11 +35,8 @@ textarea{width:100%;font-family:var(--mono);font-size:12px}
 
 header{position:sticky;top:0;z-index:5;background:rgba(23,25,28,.94);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header h1{font-size:17px;margin:0 auto 0 0;letter-spacing:.2px}
+header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.2px}
 header h1 span{color:var(--amber)}
-nav.tabs{display:flex;gap:6px;padding:10px 16px 0}
-nav.tabs button{min-height:36px;padding:6px 12px;font-size:14px}
-nav.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700}
 main{padding:14px 16px}
 
 .banner{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.5}
@@ -117,85 +114,81 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.icon{font-size:22px;width:48px;padding:0}
+.bigscan{font-size:22px;min-height:84px;width:100%;margin:8px 0;border-radius:16px}
+.hint{text-align:center;color:var(--muted);font-size:14px;margin:4px 0 18px}
+.quick{width:100%;min-height:60px;font-size:17px;margin:6px 0;display:flex;justify-content:space-between;align-items:center}
+.quick small{color:var(--muted);font-size:13px}
+.allbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.allbar button{min-height:52px;font-weight:700}
+.card .name{cursor:text}
+.card.dim{opacity:.55}
+details.panel>summary{cursor:pointer;font-weight:700;font-size:15px;min-height:28px}
+details.panel[open]>summary{margin-bottom:10px}
+details .panel{background:var(--panel-2)}
+#start{max-width:520px;margin:6vh auto 0}
 ul.help{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
 <header>
-  <h1><span>EW-D</span> 수신기 모니터</h1>
-  <button id="btnConnect" class="primary">＋ 수신기 연결</button>
-  <button id="offChip" class="ghost wait" title="오프라인 사용 상태">오프라인 확인 중…</button>
-  <button id="btnDemo" class="ghost">데모</button>
+  <h1><span>EW-D</span></h1>
+  <button id="btnConnect" class="primary">＋ 수신기</button>
+  <button id="btnGear" class="ghost icon" aria-label="설정" title="설정">⚙</button>
 </header>
 
-<nav class="tabs" role="tablist">
-  <button role="tab" data-tab="scan" aria-selected="false">기기 연결</button>
-  <button role="tab" data-tab="monitor" aria-selected="true">모니터</button>
-  <button role="tab" data-tab="explore" aria-selected="false">BLE 탐색기</button>
-  <button role="tab" data-tab="settings" aria-selected="false">프로파일 설정</button>
-</nav>
-
 <main>
-  <!-- 모니터 -->
+  <!-- 메인: 수신기 카드 -->
   <section id="tab-monitor">
     <div id="noBle" class="banner warn hidden"></div>
-    <div id="profileNote" class="banner hidden"></div>
-    <div class="toolbar">
-      <button id="btnLockAll">전체 잠금</button>
-      <button id="btnUnlockAll">전체 해제(활성화)</button>
-      <span class="spacer"></span>
-      <label class="small muted">배터리 경고 <select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>%</label>
+    <div id="start" class="hidden">
+      <button id="btnPick" class="primary bigscan">🔍 수신기 찾기</button>
+      <p class="hint">수신기 전원을 켜고 가까이 두세요. Smart Assist 앱은 꺼 주세요.</p>
+      <div id="quickList"></div>
     </div>
     <div id="grid" class="grid"></div>
+    <div id="allBar" class="allbar hidden">
+      <button id="btnLockAll">🔒 전체 잠금</button>
+      <button id="btnUnlockAll">🔓 전체 활성화</button>
+    </div>
   </section>
 
-  <!-- 기기 연결(스캔) -->
-  <section id="tab-scan" class="hidden">
-    <div class="banner">
-      EW-D는 <b>수신기(EM)</b>에 블루투스가 들어 있어요. 마이크(송신기)는 수신기와 짝지어져 있어서,
-      <b>수신기에 연결하면 마이크의 배터리·상태도 수신기를 통해</b> 보여요.
-      수신기 전원을 켜고 이 기기 가까이(약 10m 이내) 두세요.
-    </div>
+  <!-- 설정 -->
+  <section id="tab-settings" class="hidden">
+    <div class="toolbar"><button id="btnBack">← 돌아가기</button></div>
 
     <div class="panel">
-      <h2>주변 수신기 찾기</h2>
-      <label class="f">이름으로 거르기 (비우면 주변의 모든 블루투스 기기가 보여요)
+      <h2>수신기</h2>
+      <div id="knownList"></div>
+      <label class="small"><input type="checkbox" id="autoConn"> 앱을 열면 자동으로 다시 연결</label>
+      <label class="f">찾을 때 이름으로 거르기 (비우면 모든 기기)
         <input id="scanPrefix" placeholder="예) EW-D" autocomplete="off">
       </label>
-      <button id="btnPick" class="primary bigscan">🔍 스캔해서 연결</button>
-      <p class="small muted">누르면 기기 목록 창이 떠요. 수신기 이름을 골라 <b>연결(페어링)</b>을 누르세요. 여러 대면 한 대씩 반복하면 돼요.</p>
-    </div>
-
-    <div class="panel" id="livePanel">
-      <h2>실시간 스캔 <span class="small muted">(신호 세기로 가까운 기기 확인)</span></h2>
-      <div class="row">
-        <button id="btnLive">실시간 스캔 시작</button>
-        <span id="liveState" class="small muted"></span>
-      </div>
-      <div id="liveList"></div>
     </div>
 
     <div class="panel">
-      <h2>저장된 수신기</h2>
-      <label class="small"><input type="checkbox" id="autoConn"> 앱을 열면 저장된 수신기에 자동으로 다시 연결</label>
-      <div id="knownList"></div>
+      <h2>화면</h2>
+      <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
+      <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
+      <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
     </div>
 
-    <div class="panel">
-      <h2>목록에 안 보일 때</h2>
+    <details class="panel">
+      <summary>수신기가 안 보일 때</summary>
       <ul class="help">
         <li>수신기 전원이 켜져 있는지, 너무 멀지 않은지 확인하세요.</li>
-        <li><b>Smart Assist 앱이나 다른 폰·태블릿이 이미 연결</b>돼 있으면 안 보일 수 있어요. 그 앱을 완전히 끄거나 블루투스를 잠깐 꺼 주세요.</li>
+        <li><b>Smart Assist 앱이나 다른 폰·태블릿이 이미 연결</b>돼 있으면 안 보여요. 그 앱을 완전히 꺼 주세요.</li>
         <li>수신기 메뉴에서 블루투스가 꺼져 있지 않은지 확인하세요.</li>
-        <li>이름 필터를 비워서 모든 기기를 보고, 실시간 스캔에서 수신기를 가까이 가져가면 신호가 커지는 기기를 찾아보세요.</li>
-        <li>아이패드·아이폰은 <b>Bluefy</b> 브라우저, 컴퓨터·안드로이드는 <b>Chrome/Edge</b>에서만 돼요.</li>
+        <li>위의 이름 거르기를 비우면 주변 모든 기기가 보여요.</li>
+        <li>아이패드·아이폰은 <b>Bluefy</b>, 컴퓨터·안드로이드는 <b>Chrome/Edge</b>에서만 돼요.</li>
       </ul>
-    </div>
-  </section>
+    </details>
 
-  <!-- 탐색기 -->
-  <section id="tab-explore" class="hidden">
+    <details class="panel" id="advanced">
+      <summary>고급: 블루투스 값 찾기 · 프로파일</summary>
+      <div id="profileNote" class="banner hidden"></div>
+      
     <div class="banner">
       실제 수신기의 블루투스 정보(서비스·특성)를 직접 살펴보는 곳이에요.
       수신기에서 값을 하나씩 바꿔 보면서(예: 잠금 켜기/끄기, 주파수 변경) <b>어떤 값이 바뀌는지</b> 보고,
@@ -214,10 +207,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div id="exLog" class="log"></div>
       <div class="row"><button id="btnClearLog" class="ghost">기록 지우기</button><button id="btnCopyLog" class="ghost">기록 복사</button></div>
     </div>
-  </section>
-
-  <!-- 설정 -->
-  <section id="tab-settings" class="hidden">
+  
+      
     <div class="panel">
       <h2>찾을 서비스 UUID</h2>
       <p class="small muted">웹 블루투스는 미리 적어 둔 서비스만 열어볼 수 있어요. nRF Connect 같은 무료 앱으로 수신기를 스캔해서 보이는 서비스 UUID를 한 줄에 하나씩 넣어 주세요.</p>
@@ -235,6 +226,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       </div>
       <div id="profileMsg" class="small"></div>
     </div>
+  
+    </details>
   </section>
 </main>
 
@@ -361,9 +354,7 @@ function allServices(){
 
 /* ---------------------------- 스캔·연결 ---------------------------- */
 let known = load(LS.known, []); // [{id, name, last}]
-const nearby = new Map();        // 실시간 스캔 결과 id -> {name, rssi, t, device}
 const sysDevices = new Map();    // 브라우저가 기억하는 기기(getDevices) id -> BluetoothDevice
-const LIKELY = /ew[-\s]?d|sennheiser|^em\b|^em[-\s]/i; // 수신기일 가능성이 높은 이름(추정)
 
 function bleBlocked(){
   if (PREVIEW){ say('이 링크는 화면 미리보기예요. 실제 수신기 연결은 설치 주소(https)에서 Chrome·Edge·Bluefy로 열어 주세요.'); return true; }
@@ -447,80 +438,38 @@ async function loadSysDevices(){
   renderKnown();
 }
 
-function sigBars(rssi){
-  const n = rssi == null ? 0 : rssi > -60 ? 4 : rssi > -70 ? 3 : rssi > -80 ? 2 : 1;
-  return `<span class="sig" title="${rssi ?? ''} dBm">${[6,10,14,18].map((h,i)=>`<i style="height:${h}px" class="${i<n?'on':''}"></i>`).join('')}</span>`;
-}
 const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000 | 0; return s < 60 ? '방금' : s < 3600 ? `${s/60|0}분 전` : s < 86400 ? `${s/3600|0}시간 전` : `${s/86400|0}일 전`; };
 
 function renderKnown(){
-  const box = $('#knownList'); if (!box) return;
-  if (!known.length){ box.innerHTML = '<p class="small muted">아직 연결한 수신기가 없어요. 위에서 스캔해서 연결해 보세요.</p>'; return; }
-  box.innerHTML = known.map(k => {
+  const near = k => k.seen && Date.now() - k.seen < 15000;
+  // 메인 화면: 연결 안 된 저장 수신기를 큰 버튼으로
+  const quick = known.filter(k => !receivers.get(k.id)?.connected);
+  $('#quickList').innerHTML = quick.length ? '<p class="small muted" style="margin:0 0 4px">전에 연결한 수신기</p>' + quick.map(k => {
     const r = receivers.get(k.id);
-    const st = r?.connecting ? '<span class="spin"></span>연결 중…' : r?.connected ? '● 연결됨' : k.seen && Date.now() - k.seen < 15000 ? '근처에 있음' : `마지막 연결 ${ago(k.last) || '—'}`;
-    const nm = customNames[k.id] || k.name;
-    return `<div class="dev" data-id="${esc(k.id)}">${sigBars(k.seen && Date.now()-k.seen<15000 ? k.rssi : null)}
+    return `<button class="quick" data-id="${esc(k.id)}"${r?.connecting ? ' disabled' : ''}><span>${r?.connecting ? '<span class="spin"></span>' : '↻ '}${esc(customNames[k.id] || k.name)}</span><small>${r?.connecting ? '연결 중…' : near(k) ? '근처에 있음' : '눌러서 연결'}</small></button>`;
+  }).join('') : '';
+  // 설정 화면: 관리
+  $('#knownList').innerHTML = known.length ? known.map(k => {
+    const r = receivers.get(k.id), nm = customNames[k.id] || k.name;
+    const st = r?.connecting ? '연결 중…' : r?.connected ? '● 연결됨' : near(k) ? '근처에 있음' : `마지막 연결 ${ago(k.last) || '—'}`;
+    return `<div class="dev" data-id="${esc(k.id)}"><span></span>
       <div><div class="nm">${esc(nm)}</div><div class="sub">${st}${nm !== k.name ? ' · ' + esc(k.name) : ''}</div></div>
       <div class="acts">${r?.connected ? '<button data-a="dc">끊기</button>' : `<button data-a="re" class="primary"${r?.connecting?' disabled':''}>연결</button>`}<button data-a="rm" class="ghost">삭제</button></div></div>`;
-  }).join('');
+  }).join('') : '<p class="small muted">아직 연결한 수신기가 없어요.</p>';
 }
+function reconnectKnown(id){
+  if (bleBlocked()) return;
+  const d = sysDevices.get(id), k = known.find(k => k.id === id);
+  if (d) connectDevice(d);        // 브라우저가 기억함 → 바로 연결
+  else pickDevice(k?.name);       // 기억 못 함 → 그 이름만 보이는 선택 창
+}
+$('#quickList').addEventListener('click', e => { const b = e.target.closest('button.quick'); if (b) reconnectKnown(b.dataset.id); });
 $('#knownList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  const id = b.closest('.dev').dataset.id, k = known.find(k => k.id === id);
+  const id = b.closest('.dev').dataset.id;
   if (b.dataset.a === 'dc'){ const r = receivers.get(id); receivers.delete(id); r?.device?.gatt?.disconnect(); render(); renderKnown(); refreshExDevices(); return; }
   if (b.dataset.a === 'rm'){ known = known.filter(x => x.id !== id); save(LS.known, known); try{ await sysDevices.get(id)?.forget?.(); }catch{} sysDevices.delete(id); renderKnown(); return; }
-  if (b.dataset.a === 're'){
-    if (bleBlocked()) return;
-    const d = sysDevices.get(id);
-    if (d) connectDevice(d);              // 브라우저가 기억함 → 바로 연결
-    else pickDevice(k?.name);             // 기억 못 함 → 그 이름만 보이는 선택 창
-  }
-});
-
-/* 실시간 스캔: 지원하는 브라우저에서만 (Chrome은 실험 기능 설정 필요, Bluefy 등) */
-let liveScan = null, liveTimer = null;
-const canLive = () => !PREVIEW && !!navigator.bluetooth?.requestLEScan;
-function onAdv(ev){
-  const id = ev.device.id;
-  const cur = nearby.get(id) || {};
-  nearby.set(id, { name: ev.name || ev.device.name || cur.name || '', rssi: ev.rssi ?? cur.rssi, t: Date.now(), device: ev.device });
-}
-async function toggleLive(){
-  if (liveScan){ stopLive(); return; }
-  if (bleBlocked()) return;
-  if (!canLive()){ say('이 브라우저는 실시간 스캔을 지원하지 않아요. "스캔해서 연결" 버튼을 써 주세요.'); return; }
-  const prefix = $('#scanPrefix').value.trim();
-  try{
-    liveScan = await navigator.bluetooth.requestLEScan(prefix ? { filters: [{ namePrefix: prefix }] } : { acceptAllAdvertisements: true });
-  }catch(e){ say('실시간 스캔을 시작하지 못했어요: ' + e.message); return; }
-  navigator.bluetooth.addEventListener('advertisementreceived', onAdv);
-  $('#btnLive').textContent = '■ 실시간 스캔 멈추기';
-  $('#liveState').innerHTML = '<span class="spin"></span>찾는 중… (30초 뒤 자동으로 멈춰요)';
-  liveTimer = setInterval(renderLive, 1000);
-  setTimeout(() => { if (liveScan) stopLive(); }, 30000);
-}
-function stopLive(){
-  try { liveScan?.stop(); } catch {}
-  liveScan = null; clearInterval(liveTimer);
-  navigator.bluetooth?.removeEventListener?.('advertisementreceived', onAdv);
-  $('#btnLive').textContent = '실시간 스캔 시작';
-  $('#liveState').textContent = nearby.size ? `${nearby.size}개 기기를 찾았어요.` : '';
-  renderLive();
-}
-function renderLive(){
-  const list = [...nearby.entries()].filter(([, v]) => Date.now() - v.t < 20000)
-    .sort((a, b) => (LIKELY.test(b[1].name) - LIKELY.test(a[1].name)) || ((b[1].rssi ?? -999) - (a[1].rssi ?? -999)));
-  $('#liveList').innerHTML = list.length ? list.map(([id, v]) => `<div class="dev${LIKELY.test(v.name) ? ' likely' : ''}" data-id="${esc(id)}">${sigBars(v.rssi)}
-      <div><div class="nm">${esc(v.name || '(이름 없음)')}</div><div class="sub">${v.rssi ?? '?'} dBm${LIKELY.test(v.name) ? ' · 수신기일 가능성 높음' : ''}</div></div>
-      <div class="acts">${v.name ? '<button data-a="flt" class="ghost">이 이름으로 거르기</button>' : ''}<button data-a="go" class="primary">연결</button></div></div>`).join('')
-    : (liveScan ? '' : '<p class="small muted">실시간 스캔을 시작하면 주변 기기가 신호 세기 순으로 보여요.</p>');
-}
-$('#liveList').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const v = nearby.get(b.closest('.dev').dataset.id); if (!v) return;
-  if (b.dataset.a === 'flt'){ $('#scanPrefix').value = v.name; save(LS.prefix, v.name); say(`이제 "${v.name}"(으)로 시작하는 기기만 보여요.`); }
-  if (b.dataset.a === 'go'){ stopLive(); pickDevice(v.name || undefined); } // 연결 권한은 선택 창에서 받아야 해서, 그 기기만 보이는 창을 띄움
+  if (b.dataset.a === 're') reconnectKnown(id);
 });
 
 async function gattConnect(r){
@@ -575,7 +524,7 @@ setInterval(async () => {
 async function setLock(r, on){
   if (r.demo){ r.v.lock = on; renderCard(r); return; }
   const f = profile.fields?.lock;
-  if (!f || !f.write){ say('잠금 쓰기 값이 아직 지정되지 않았어요.\n탐색기에서 잠금 특성을 찾아 "항목 지정 → 잠금"으로 켜고/끄는 값을 넣어 주세요.'); return; }
+  if (!f || !f.write){ say('잠금 쓰기 값이 아직 지정되지 않았어요.\n⚙ 설정 → 고급에서 잠금 값을 찾아 지정해 주세요.'); return; }
   const c = r.chars.get(normUuid(f.char));
   if (!c){ say('이 수신기에서 잠금 특성을 찾지 못했어요.'); return; }
   const bytes = fromHex(on ? f.write.on : f.write.off);
@@ -590,37 +539,37 @@ async function setLock(r, on){
 }
 
 /* ---------------------------- 데모 ---------------------------- */
+function toggleDemo(){
+  const ids = [...receivers.keys()].filter(id => id.startsWith('demo-'));
+  if (ids.length){ ids.forEach(id => receivers.delete(id)); render(); }
+  else addDemo();
+  $('#btnDemo').textContent = ids.length ? '데모 화면 보기' : '데모 끄기';
+}
 function addDemo(){
   const base = [[ 'MC 1', 520.150 ], [ 'MC 2', 524.350 ], [ '보컬', 528.900 ], [ '강대상', 533.275 ]];
   base.forEach(([n, fq], i) => {
     const id = 'demo-' + i;
     if (receivers.has(id)) return;
     receivers.set(id, { id, label: n, demo: true, connected: true, chars: new Map(),
-      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, mute: i === 2, link: i !== 3, rf: 0, af: 0 } });
+      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, mute: i === 2, link: i !== 3 } });
   });
   render(); refreshExDevices();
 }
 setInterval(() => {
   for (const r of receivers.values()){
-    if (!r.demo) continue;
-    r.v.rf = r.v.link ? 60 + Math.random() * 35 : 0;
-    r.v.af = r.v.link && !r.v.mute ? Math.max(0, Math.min(100, (r.v.af || 40) + (Math.random() - .5) * 30)) : 0;
-    const drop = Math.random() < .01 && r.v.battery > 0;
-    if (drop) r.v.battery--;
+    if (!r.demo || Math.random() > .01 || r.v.battery <= 0) continue;
+    r.v.battery--;
     r.v.batteryTime = r.v.battery * 5.4 * 60 / 100 | 0; // 데모용 가정값
-    renderCard(r, !drop);
+    renderCard(r);
   }
-}, 250);
+}, 1000);
 
 /* ---------------------------- 화면 ---------------------------- */
 function render(){
   const g = $('#grid');
-  if (!receivers.size){
-    g.innerHTML = `<div class="empty">아직 연결된 수신기가 없어요.<br><br>
-      <b>＋ 수신기 연결</b>을 누르거나, 화면을 먼저 보고 싶으면 <b>데모</b>를 눌러 보세요.</div>`;
-    return;
-  }
-  g.querySelector('.empty')?.remove();
+  $('#start').classList.toggle('hidden', receivers.size > 0);
+  $('#allBar').classList.toggle('hidden', receivers.size < 2);
+  $('#btnConnect').classList.toggle('hidden', receivers.size === 0);
   for (const r of receivers.values()) renderCard(r);
   // 사라진 카드 정리
   g.querySelectorAll('.card').forEach(el => { if (!receivers.has(el.dataset.id)) el.remove(); });
@@ -635,16 +584,14 @@ function cardEl(r){
     <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
     <div class="freq"></div>
     <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
-    <div class="meters">
-      <span>RF</span><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
-      <span>AF</span><div class="meter"><i class="af"></i></div><span class="v afv"></span>
-    </div>
     <div class="lockrow"><button class="bLock">🔒 잠금</button><button class="bOpen">🔓 활성화</button></div>
-    <div class="foot"><span class="small muted kind"></span><span><button class="ghost bRen">이름</button> <button class="ghost bDel">연결 해제</button></span></div>`;
+`;
   el.querySelector('.bLock').onclick = () => setLock(r, true);
   el.querySelector('.bOpen').onclick = () => setLock(r, false);
-  el.querySelector('.bRen').onclick = () => {
-    const nm = el.querySelector('.name');
+  const nm = el.querySelector('.name');
+  nm.title = '눌러서 이름 바꾸기';
+  nm.onclick = () => {
+    if (nm.contentEditable === 'true') return;
     nm.contentEditable = 'true'; nm.focus();
     getSelection().selectAllChildren(nm);
     const done = () => {
@@ -654,24 +601,14 @@ function cardEl(r){
     nm.onblur = done;
     nm.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); nm.blur(); } };
   };
-  el.querySelector('.bDel').onclick = () => {
-    if (!r.demo && r.device?.gatt?.connected) r.device.gatt.disconnect();
-    receivers.delete(r.id); render(); refreshExDevices();
-  };
   $('#grid').appendChild(el);
   return el;
 }
 const displayName = r => customNames[r.id] || r.v.name || r.label;
 
-function renderCard(r, metersOnly){
+function renderCard(r){
   const el = cardEl(r), v = r.v;
-  const pct = v.af, rf = v.rf;
-  el.querySelector('.rf').style.width = (rf ?? 0) + '%';
-  el.querySelector('.af').style.width = (pct ?? 0) + '%';
-  el.querySelector('.rfv').textContent = rf == null ? '—' : Math.round(rf) + '%';
-  el.querySelector('.afv').textContent = pct == null ? '—' : Math.round(pct) + '%';
-  if (metersOnly && el.dataset.rendered) return;
-  el.dataset.rendered = 1;
+  el.classList.toggle('dim', !r.connected);
 
   if (el.querySelector('.name').contentEditable !== 'true') el.querySelector('.name').textContent = displayName(r);
   el.querySelector('.dot').className = 'dot ' + (r.connected ? (v.link === false ? 'off' : 'on') : 'off');
@@ -692,7 +629,6 @@ function renderCard(r, metersOnly){
   const lk = v.lock;
   el.querySelector('.bLock').className = 'bLock' + (lk === true ? ' sel-lock' : '');
   el.querySelector('.bOpen').className = 'bOpen' + (lk === false ? ' sel-open' : '');
-  el.querySelector('.kind').textContent = r.demo ? '데모 수신기' : (r.label + (lk == null ? ' · 잠금 상태 모름' : ''));
   el.classList.toggle('alert', b != null && b <= lowThresh);
 }
 
@@ -713,7 +649,7 @@ function updateProfileNote(){
   if (missing.length){
     n.classList.remove('hidden');
     n.innerHTML = `현재 프로파일: <b>${esc(profile.name || '')}</b> — 아직 지정되지 않은 항목: ${missing.map(k=>FIELD_LABEL[k]).join(', ')}.
-      <span class="muted">"BLE 탐색기" 탭에서 내 수신기의 해당 특성을 찾아 지정해 주세요.</span>`;
+      <span class="muted">⚙ 설정 → 고급에서 내 수신기의 해당 특성을 찾아 지정해 주세요.</span>`;
   } else n.classList.add('hidden');
 }
 
@@ -782,7 +718,7 @@ $('#exTree').addEventListener('click', async e => {
     if (b.dataset.a === 'map') openMap(uuid, c);
   }catch(err){ log(`오류(${uuid.slice(0,8)}…): ${err.message}`); }
 });
-setInterval(() => { if ($('#exAutoRead').checked && !$('#tab-explore').classList.contains('hidden')) document.querySelectorAll('#exTree [data-a="read"]').forEach(b => b.click()); }, 2000);
+setInterval(() => { if ($('#exAutoRead').checked && $('#advanced').open && !$('#tab-settings').classList.contains('hidden')) document.querySelectorAll('#exTree [data-a="read"]').forEach(b => b.click()); }, 2000);
 
 let mapCtx = null;
 function openMap(uuid, c){
@@ -860,14 +796,14 @@ $('#btnResetProfile').onclick = () => {
 
 /* ---------------------------- 공통 ---------------------------- */
 function showTab(name){
-  document.querySelectorAll('nav.tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === name));
-  ['scan','monitor','explore','settings'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== name));
-  if (name !== 'scan' && liveScan) stopLive();
-  if (name === 'scan') renderKnown();
+  ['monitor','settings'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'settings') renderKnown();
+  scrollTo(0, 0);
 }
-document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$('#btnGear').onclick = () => showTab($('#tab-settings').classList.contains('hidden') ? 'settings' : 'monitor');
+$('#btnBack').onclick = () => showTab('monitor');
 $('#btnConnect').onclick = connectNew;
-$('#btnDemo').onclick = () => { addDemo(); showTab('monitor'); };
+$('#btnDemo').onclick = () => { toggleDemo(); showTab('monitor'); };
 $('#btnScan').onclick = scanTree;
 $('#btnClearLog').onclick = () => $('#exLog').textContent = '';
 $('#btnCopyLog').onclick = () => navigator.clipboard?.writeText($('#exLog').textContent);
@@ -882,19 +818,16 @@ $('#lowThresh').value = String(lowThresh);
 $('#lowThresh').onchange = e => { lowThresh = +e.target.value; save(LS.low, lowThresh); receivers.forEach(r => renderCard(r)); };
 
 $('#btnPick').onclick = () => pickDevice();
-$('#btnLive').onclick = toggleLive;
 $('#scanPrefix').onchange = e => save(LS.prefix, e.target.value.trim());
 $('#autoConn').checked = load(LS.auto, true);
 $('#autoConn').onchange = e => save(LS.auto, e.target.checked);
-if (!canLive()) $('#liveState').textContent = PREVIEW ? '미리보기에서는 쓸 수 없어요.' : '이 브라우저는 실시간 스캔을 지원하지 않아요. 위의 "스캔해서 연결"을 써 주세요.';
-showNoBle(); fillSettings(); updateProfileNote(); render(); refreshExDevices(); renderKnown(); renderLive(); loadSysDevices();
-// 처음 쓰는 사람은 연결 화면부터
-if (!known.length && !receivers.size) showTab('scan');
+showNoBle(); fillSettings(); updateProfileNote(); render(); refreshExDevices(); renderKnown(); loadSysDevices();
+
 /* ---------------------------- 오프라인 ---------------------------- */
 const offChip = $('#offChip');
-function setOff(cls, txt, tip){ offChip.className = 'ghost ' + cls; offChip.textContent = txt; offChip.dataset.tip = tip; }
+function setOff(cls, txt, tip){ offChip.style.color = cls === 'ok' ? 'var(--ok)' : cls === 'no' ? 'var(--danger)' : 'var(--amber)'; offChip.textContent = txt + ' — ' + tip; }
 async function checkOffline(){
-  if (PREVIEW){ offChip.classList.add('hidden'); return; }
+  if (PREVIEW){ setOff('no', '미리보기', '설치 주소에서만 돼요.'); return; }
   const net = navigator.onLine ? '' : ' (지금 인터넷 없음)';
   if (location.protocol === 'file:'){ setOff('ok', '✓ 오프라인 파일' + net, '파일로 바로 연 상태라 인터넷이 필요 없어요.'); return; }
   if (!('serviceWorker' in navigator) || !window.caches){ setOff('no', '오프라인 저장 불가', '이 브라우저는 오프라인 저장을 지원하지 않아요. "ewd-offline.html" 파일을 기기에 저장해서 여세요.'); return; }
@@ -904,7 +837,6 @@ async function checkOffline(){
   if (ok && navigator.serviceWorker.controller) setOff('ok', '✓ 오프라인 준비됨' + net, '인터넷 없이도 이 주소가 열려요. 공연장 가기 전에 비행기 모드로 한 번 확인해 보세요.');
   else setOff('wait', '오프라인 준비 중…', '인터넷이 연결된 상태로 잠시 기다린 뒤 새로고침 해 주세요.');
 }
-offChip.onclick = () => say(offChip.dataset.tip || '');
 addEventListener('online', checkOffline); addEventListener('offline', checkOffline);
 if (!PREVIEW && 'serviceWorker' in navigator && location.protocol !== 'file:'){
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(checkOffline).catch(checkOffline);

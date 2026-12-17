@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<!-- 자동 생성 파일: index.html을 고친 뒤 build-offline.py를 다시 실행하세요 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>EW-D 수신기 모니터</title>
+<link rel="icon" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<style>
+:root{
+  --bg:#17191c;--panel:#202327;--panel-2:#262a2f;--line:#34383e;
+  --text:#e9e7e2;--muted:#8d9199;--amber:#e0a63a;--danger:#d0583c;--ok:#5aa469;--blue:#5b8fd6;
+  --mono:ui-monospace,SFMono-Regular,Menlo,'Courier New',monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Pretendard,'Noto Sans KR',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) max(40px,env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:10px 14px;min-height:44px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--amber);border-color:var(--amber);color:#1b1a17;font-weight:700}
+button.ghost{background:transparent}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+textarea{width:100%;font-family:var(--mono);font-size:12px}
+.muted{color:var(--muted)}.small{font-size:12px}.hidden{display:none!important}
+.mono{font-family:var(--mono)}
+
+header{position:sticky;top:0;z-index:5;background:rgba(23,25,28,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 auto 0 0;letter-spacing:.2px}
+header h1 span{color:var(--amber)}
+nav.tabs{display:flex;gap:6px;padding:10px 16px 0}
+nav.tabs button{min-height:36px;padding:6px 12px;font-size:14px}
+nav.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700}
+main{padding:14px 16px}
+
+.banner{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.5}
+.banner.warn{border-color:#6b5527;background:#2a2419}
+
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.toolbar .spacer{flex:1}
+
+/* ---- 수신기 카드 ---- */
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative}
+.card.alert{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger) inset}
+.card .top{display:flex;align-items:center;gap:8px}
+.card .name{font-weight:700;font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .name[contenteditable=true]{outline:1px dashed var(--muted);border-radius:4px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--ok)}.dot.off{background:var(--danger)}
+#offChip{font-size:12px;min-height:32px;padding:4px 10px;border-radius:999px}
+#offChip.ok{border-color:var(--ok);color:var(--ok)}#offChip.wait{border-color:var(--amber);color:var(--amber)}#offChip.no{border-color:var(--danger);color:var(--danger)}
+.chip{font-size:11px;padding:3px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.mute{border-color:var(--danger);color:var(--danger)}
+
+.freq{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:.5px;line-height:1}
+.freq small{font-size:14px;color:var(--muted);font-weight:400;margin-left:4px}
+
+.batt{display:flex;align-items:center;gap:10px}
+.battbody{position:relative;width:64px;height:26px;border:2px solid var(--text);border-radius:5px;padding:2px;flex:none}
+.battbody::after{content:"";position:absolute;right:-6px;top:7px;width:4px;height:8px;background:var(--text);border-radius:0 2px 2px 0}
+.battfill{height:100%;border-radius:2px;background:var(--ok);transition:width .4s}
+.batt .pct{font-family:var(--mono);font-size:22px;font-weight:700}
+.batt .time{font-size:13px;color:var(--muted)}
+.low .battfill{background:var(--danger)}.mid .battfill{background:var(--amber)}
+.low .pct{color:var(--danger)}
+
+.meters{display:grid;grid-template-columns:28px 1fr 52px;gap:6px 8px;align-items:center;font-size:12px}
+.meter{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ok) 70%,var(--amber) 85%,var(--danger));width:0;transition:width .15s}
+.meters .v{font-family:var(--mono);text-align:right;color:var(--muted)}
+
+.lockrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lockrow button{font-weight:700;font-size:15px;min-height:52px}
+.lockrow button.sel-lock{background:var(--danger);border-color:var(--danger);color:#fff}
+.lockrow button.sel-open{background:var(--ok);border-color:var(--ok);color:#0f1a12}
+.card .foot{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.card .foot button{min-height:34px;padding:4px 10px;font-size:12px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:30px;text-align:center;color:var(--muted)}
+
+/* ---- 탐색기 / 설정 ---- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.svc{border-top:1px solid var(--line);padding:10px 0}
+.svc:first-child{border-top:0}
+.svc .uuid{font-family:var(--mono);font-size:12px;word-break:break-all}
+.chr{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px;margin:6px 0;background:var(--panel-2);border-radius:8px}
+.chr .val{grid-column:1/-1;font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--amber)}
+.chr .val.flash{animation:flash .8s}
+@keyframes flash{from{background:#6b5527}to{background:transparent}}
+.chr .btns{display:flex;gap:4px;flex-wrap:wrap}
+.chr .btns button{min-height:30px;padding:2px 8px;font-size:12px}
+.log{font-family:var(--mono);font-size:11px;max-height:260px;overflow:auto;background:var(--bg);border-radius:8px;padding:8px;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(520px,92vw)}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;max-width:min(560px,92vw);background:var(--text);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-line;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>EW-D</span> 수신기 모니터</h1>
+  <button id="btnConnect" class="primary">＋ 수신기 연결</button>
+  <button id="offChip" class="ghost wait" title="오프라인 사용 상태">오프라인 확인 중…</button>
+  <button id="btnDemo" class="ghost">데모</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="monitor" aria-selected="true">모니터</button>
+  <button role="tab" data-tab="explore" aria-selected="false">BLE 탐색기</button>
+  <button role="tab" data-tab="settings" aria-selected="false">프로파일 설정</button>
+</nav>
+
+<main>
+  <!-- 모니터 -->
+  <section id="tab-monitor">
+    <div id="noBle" class="banner warn hidden"></div>
+    <div id="profileNote" class="banner hidden"></div>
+    <div class="toolbar">
+      <button id="btnLockAll">전체 잠금</button>
+      <button id="btnUnlockAll">전체 해제(활성화)</button>
+      <span class="spacer"></span>
+      <label class="small muted">배터리 경고 <select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>%</label>
+    </div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <!-- 탐색기 -->
+  <section id="tab-explore" class="hidden">
+    <div class="banner">
+      실제 수신기의 블루투스 정보(서비스·특성)를 직접 살펴보는 곳이에요.
+      수신기에서 값을 하나씩 바꿔 보면서(예: 잠금 켜기/끄기, 주파수 변경) <b>어떤 값이 바뀌는지</b> 보고,
+      그 특성을 <b>배터리/주파수/잠금</b> 같은 항목에 지정하면 모니터 화면에 표시돼요.
+    </div>
+    <div class="panel">
+      <div class="row">
+        <label class="f">수신기 <select id="exDevice"></select></label>
+        <button id="btnScan">서비스 읽기</button>
+        <label class="small"><input type="checkbox" id="exAutoRead"> 2초마다 다시 읽기</label>
+      </div>
+      <div id="exTree" class="muted small">연결된 수신기가 없어요.</div>
+    </div>
+    <div class="panel">
+      <h2>변화 기록</h2>
+      <div id="exLog" class="log"></div>
+      <div class="row"><button id="btnClearLog" class="ghost">기록 지우기</button><button id="btnCopyLog" class="ghost">기록 복사</button></div>
+    </div>
+  </section>
+
+  <!-- 설정 -->
+  <section id="tab-settings" class="hidden">
+    <div class="panel">
+      <h2>찾을 서비스 UUID</h2>
+      <p class="small muted">웹 블루투스는 미리 적어 둔 서비스만 열어볼 수 있어요. nRF Connect 같은 무료 앱으로 수신기를 스캔해서 보이는 서비스 UUID를 한 줄에 하나씩 넣어 주세요.</p>
+      <textarea id="svcList" rows="5" placeholder="예) 0000180f-0000-1000-8000-00805f9b34fb"></textarea>
+      <label class="f" style="margin-top:8px">기기 이름 필터(앞부분, 비우면 모든 기기 표시)
+        <input id="namePrefix" placeholder="예) EW-D">
+      </label>
+    </div>
+    <div class="panel">
+      <h2>항목 매핑(프로파일)</h2>
+      <p class="small muted">탐색기에서 "항목 지정"을 누르면 여기에 자동으로 들어가요. 직접 고쳐도 돼요.</p>
+      <textarea id="profileJson" rows="16"></textarea>
+      <div class="row">
+        <button id="btnSaveProfile" class="primary">저장</button>
+        <button id="btnExport">파일로 내보내기</button>
+        <label class="small"><input type="file" id="fileImport" accept=".json,application/json" class="hidden"><button id="btnImport" type="button">파일 불러오기</button></label>
+        <button id="btnResetProfile" class="ghost">처음 상태로</button>
+      </div>
+      <div id="profileMsg" class="small"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="hidden" role="status"></div>
+<dialog id="mapDlg">
+  <form method="dialog">
+    <h3 style="margin-top:0">항목 지정</h3>
+    <div class="small mono muted" id="mapUuid"></div>
+    <div class="row">
+      <label class="f">항목
+        <select id="mapField">
+          <option value="battery">배터리(%)</option>
+          <option value="batteryTime">배터리 남은 시간(분)</option>
+          <option value="frequency">주파수</option>
+          <option value="rf">RF 레벨</option>
+          <option value="af">AF(오디오) 레벨</option>
+          <option value="lock">잠금 상태 (읽기+쓰기)</option>
+          <option value="mute">뮤트 상태</option>
+          <option value="link">송신기 연결 상태</option>
+          <option value="name">채널 이름</option>
+        </select>
+      </label>
+      <label class="f">형식
+        <select id="mapType">
+          <option>u8</option><option>i8</option><option>u16le</option><option>u16be</option><option>i16le</option>
+          <option>u32le</option><option>u32be</option><option>utf8</option><option>bit</option>
+        </select>
+      </label>
+      <label class="f">시작 바이트 <input id="mapOffset" type="number" value="0" min="0" style="width:80px"></label>
+    </div>
+    <div class="row">
+      <label class="f">곱하기 <input id="mapScale" value="1" style="width:90px"></label>
+      <label class="f">더하기 <input id="mapAdd" value="0" style="width:90px"></label>
+      <label class="f">비트 번호(bit일 때) <input id="mapBit" type="number" value="0" min="0" max="7" style="width:80px"></label>
+    </div>
+    <div class="row" id="mapWriteRow">
+      <label class="f">잠금 켤 때 보낼 값(hex) <input id="mapWriteOn" placeholder="01" class="mono" style="width:120px"></label>
+      <label class="f">잠금 끌 때 보낼 값(hex) <input id="mapWriteOff" placeholder="00" class="mono" style="width:120px"></label>
+    </div>
+    <div class="small muted">미리보기: <span id="mapPreview" class="mono"></span></div>
+    <div class="row" style="justify-content:flex-end">
+      <button value="cancel" class="ghost">취소</button>
+      <button value="ok" class="primary" id="mapOk">지정</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+/* =========================================================================
+   EW-D 수신기 모니터
+   - 실제 블루투스 연결: Web Bluetooth (Chrome/Edge: Windows·Mac·Android, iOS는 Bluefy 브라우저)
+   - 젠하이저 EW-D 블루투스 규격은 공개되지 않았기 때문에, 내 수신기에서 직접 관찰한
+     특성(characteristic)을 항목에 연결하는 "프로파일" 방식으로 동작함
+   ========================================================================= */
+
+const $ = s => document.querySelector(s);
+const PREVIEW = !!window.EWD_PREVIEW; // claude.ai 미리보기 링크(블루투스·오프라인 불가)
+let toastT;
+function say(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4500); }
+const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.prefix.v1', names: 'ewd.names.v1', low: 'ewd.low.v1' };
+
+const STD_SERVICES = [
+  '0000180f-0000-1000-8000-00805f9b34fb', // Battery Service (표준)
+  '0000180a-0000-1000-8000-00805f9b34fb', // Device Information (표준)
+];
+const DEFAULT_PROFILE = {
+  name: '기본(표준 배터리 서비스만)',
+  note: '탐색기에서 내 수신기의 특성을 찾아 항목을 지정하세요.',
+  fields: {
+    battery: { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
+  },
+};
+const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
+
+let profile = load(LS.profile, DEFAULT_PROFILE);
+let extraServices = load(LS.svc, []);
+let customNames = load(LS.names, {});
+let lowThresh = load(LS.low, 20);
+
+/** 연결된(또는 데모) 수신기 목록 */
+const receivers = new Map(); // id -> {id, label, demo, device, server, chars:Map(uuid->char), v:{}, connected}
+
+function load(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : structuredClone(d); }catch{ return structuredClone(d); } }
+function save(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+function normUuid(u){
+  u = String(u).trim().toLowerCase();
+  if (/^(0x)?[0-9a-f]{4}$/.test(u)) return `0000${u.replace('0x','')}-0000-1000-8000-00805f9b34fb`;
+  if (/^[0-9a-f]{8}$/.test(u)) return `${u}-0000-1000-8000-00805f9b34fb`;
+  return u;
+}
+const toHex = dv => [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+const fromHex = s => new Uint8Array((s.replace(/[^0-9a-f]/gi,'').match(/../g)||[]).map(h=>parseInt(h,16)));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/** 프로파일 규칙대로 바이트를 숫자/문자로 바꿈 */
+function decode(dv, f){
+  const o = +f.offset || 0;
+  try{
+    let x;
+    switch(f.type){
+      case 'u8': x = dv.getUint8(o); break;
+      case 'i8': x = dv.getInt8(o); break;
+      case 'u16le': x = dv.getUint16(o, true); break;
+      case 'u16be': x = dv.getUint16(o, false); break;
+      case 'i16le': x = dv.getInt16(o, true); break;
+      case 'u32le': x = dv.getUint32(o, true); break;
+      case 'u32be': x = dv.getUint32(o, false); break;
+      case 'bit': return ((dv.getUint8(o) >> (+f.bit||0)) & 1) === 1;
+      case 'utf8': return new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset + o, dv.byteLength - o)).replace(/\0+$/,'');
+      default: return null;
+    }
+    return x * (+f.scale || 1) + (+f.add || 0);
+  }catch{ return null; }
+}
+
+/* ---------------------------- 블루투스 ---------------------------- */
+const hasBle = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+
+function allServices(){
+  const fromProfile = Object.values(profile.fields || {}).map(f => f.service).filter(Boolean);
+  return [...new Set([...STD_SERVICES, ...extraServices, ...fromProfile].map(normUuid))];
+}
+
+async function connectNew(){
+  if (PREVIEW){ say('이 링크는 화면 미리보기예요. 실제 수신기 연결은 설치 주소(https)에서 Chrome·Edge·Bluefy로 열어 주세요.'); return; }
+  if (!hasBle) { showNoBle(true); return; }
+  const prefix = load(LS.prefix, '');
+  const opts = prefix ? { filters: [{ namePrefix: prefix }], optionalServices: allServices() }
+                      : { acceptAllDevices: true, optionalServices: allServices() };
+  let device;
+  try { device = await navigator.bluetooth.requestDevice(opts); }
+  catch(e){ if (e.name !== 'NotFoundError') say('연결 취소/실패: ' + e.message); return; }
+
+  const r = { id: device.id, label: device.name || '이름 없는 기기', demo: false, device, chars: new Map(), v: {}, connected: false };
+  receivers.set(r.id, r);
+  device.addEventListener('gattserverdisconnected', () => { r.connected = false; render(); tryReconnect(r); });
+  await gattConnect(r);
+  refreshExDevices();
+}
+
+async function gattConnect(r){
+  r.server = await r.device.gatt.connect();
+  r.connected = true;
+  r.chars.clear();
+  // 열 수 있는 모든 서비스·특성을 모아 둔다
+  for (const uuid of allServices()){
+    let svc; try { svc = await r.server.getPrimaryService(uuid); } catch { continue; }
+    let chars = []; try { chars = await svc.getCharacteristics(); } catch {}
+    for (const c of chars) r.chars.set(c.uuid, c);
+  }
+  await bindProfile(r);
+  render();
+}
+
+async function tryReconnect(r, n = 0){
+  if (!receivers.has(r.id) || n > 5) return;
+  await new Promise(res => setTimeout(res, 1500 * (n + 1)));
+  try { await gattConnect(r); log(`${r.label}: 다시 연결됨`); }
+  catch { tryReconnect(r, n + 1); }
+}
+
+/** 프로파일에 적힌 특성을 읽고, 알림(notify)이 되면 구독 */
+async function bindProfile(r){
+  for (const [field, f] of Object.entries(profile.fields || {})){
+    const c = r.chars.get(normUuid(f.char));
+    if (!c) continue;
+    const apply = dv => { r.v[field] = decode(dv, f); renderCard(r); };
+    try { if (c.properties.read) apply(await c.readValue()); } catch {}
+    if ((c.properties.notify || c.properties.indicate) && !c._ewdBound){
+      c._ewdBound = true;
+      c.addEventListener('characteristicvaluechanged', e => apply(e.target.value));
+      try { await c.startNotifications(); } catch {}
+    }
+  }
+}
+
+/** 알림이 안 되는 항목은 주기적으로 다시 읽기 */
+setInterval(async () => {
+  for (const r of receivers.values()){
+    if (r.demo || !r.connected) continue;
+    for (const [field, f] of Object.entries(profile.fields || {})){
+      const c = r.chars.get(normUuid(f.char));
+      if (!c || !c.properties.read || c.properties.notify) continue;
+      try { r.v[field] = decode(await c.readValue(), f); } catch {}
+    }
+    renderCard(r);
+  }
+}, 3000);
+
+async function setLock(r, on){
+  if (r.demo){ r.v.lock = on; renderCard(r); return; }
+  const f = profile.fields?.lock;
+  if (!f || !f.write){ say('잠금 쓰기 값이 아직 지정되지 않았어요.\n탐색기에서 잠금 특성을 찾아 "항목 지정 → 잠금"으로 켜고/끄는 값을 넣어 주세요.'); return; }
+  const c = r.chars.get(normUuid(f.char));
+  if (!c){ say('이 수신기에서 잠금 특성을 찾지 못했어요.'); return; }
+  const bytes = fromHex(on ? f.write.on : f.write.off);
+  try{
+    if (c.properties.write) await c.writeValueWithResponse(bytes);
+    else await c.writeValueWithoutResponse(bytes);
+    r.v.lock = on;
+    if (c.properties.read) r.v.lock = decode(await c.readValue(), f);
+    log(`${r.label}: 잠금 ${on ? '켜기' : '끄기'} 전송 (${toHex(new DataView(bytes.buffer))})`);
+  }catch(e){ say('잠금 변경 실패: ' + e.message); }
+  renderCard(r);
+}
+
+/* ---------------------------- 데모 ---------------------------- */
+function addDemo(){
+  const base = [[ 'MC 1', 520.150 ], [ 'MC 2', 524.350 ], [ '보컬', 528.900 ], [ '강대상', 533.275 ]];
+  base.forEach(([n, fq], i) => {
+    const id = 'demo-' + i;
+    if (receivers.has(id)) return;
+    receivers.set(id, { id, label: n, demo: true, connected: true, chars: new Map(),
+      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, mute: i === 2, link: i !== 3, rf: 0, af: 0 } });
+  });
+  render(); refreshExDevices();
+}
+setInterval(() => {
+  for (const r of receivers.values()){
+    if (!r.demo) continue;
+    r.v.rf = r.v.link ? 60 + Math.random() * 35 : 0;
+    r.v.af = r.v.link && !r.v.mute ? Math.max(0, Math.min(100, (r.v.af || 40) + (Math.random() - .5) * 30)) : 0;
+    const drop = Math.random() < .01 && r.v.battery > 0;
+    if (drop) r.v.battery--;
+    r.v.batteryTime = r.v.battery * 5.4 * 60 / 100 | 0; // 데모용 가정값
+    renderCard(r, !drop);
+  }
+}, 250);
+
+/* ---------------------------- 화면 ---------------------------- */
+function render(){
+  const g = $('#grid');
+  if (!receivers.size){
+    g.innerHTML = `<div class="empty">아직 연결된 수신기가 없어요.<br><br>
+      <b>＋ 수신기 연결</b>을 누르거나, 화면을 먼저 보고 싶으면 <b>데모</b>를 눌러 보세요.</div>`;
+    return;
+  }
+  g.querySelector('.empty')?.remove();
+  for (const r of receivers.values()) renderCard(r);
+  // 사라진 카드 정리
+  g.querySelectorAll('.card').forEach(el => { if (!receivers.has(el.dataset.id)) el.remove(); });
+}
+
+function cardEl(r){
+  let el = document.querySelector(`.card[data-id="${CSS.escape(r.id)}"]`);
+  if (el) return el;
+  el = document.createElement('div');
+  el.className = 'card'; el.dataset.id = r.id;
+  el.innerHTML = `
+    <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
+    <div class="freq"></div>
+    <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
+    <div class="meters">
+      <span>RF</span><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
+      <span>AF</span><div class="meter"><i class="af"></i></div><span class="v afv"></span>
+    </div>
+    <div class="lockrow"><button class="bLock">🔒 잠금</button><button class="bOpen">🔓 활성화</button></div>
+    <div class="foot"><span class="small muted kind"></span><span><button class="ghost bRen">이름</button> <button class="ghost bDel">연결 해제</button></span></div>`;
+  el.querySelector('.bLock').onclick = () => setLock(r, true);
+  el.querySelector('.bOpen').onclick = () => setLock(r, false);
+  el.querySelector('.bRen').onclick = () => {
+    const nm = el.querySelector('.name');
+    nm.contentEditable = 'true'; nm.focus();
+    getSelection().selectAllChildren(nm);
+    const done = () => {
+      nm.contentEditable = 'false'; nm.onblur = nm.onkeydown = null;
+      customNames[r.id] = nm.textContent.trim(); save(LS.names, customNames); renderCard(r);
+    };
+    nm.onblur = done;
+    nm.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); nm.blur(); } };
+  };
+  el.querySelector('.bDel').onclick = () => {
+    if (!r.demo && r.device?.gatt?.connected) r.device.gatt.disconnect();
+    receivers.delete(r.id); render(); refreshExDevices();
+  };
+  $('#grid').appendChild(el);
+  return el;
+}
+const displayName = r => customNames[r.id] || r.v.name || r.label;
+
+function renderCard(r, metersOnly){
+  const el = cardEl(r), v = r.v;
+  const pct = v.af, rf = v.rf;
+  el.querySelector('.rf').style.width = (rf ?? 0) + '%';
+  el.querySelector('.af').style.width = (pct ?? 0) + '%';
+  el.querySelector('.rfv').textContent = rf == null ? '—' : Math.round(rf) + '%';
+  el.querySelector('.afv').textContent = pct == null ? '—' : Math.round(pct) + '%';
+  if (metersOnly && el.dataset.rendered) return;
+  el.dataset.rendered = 1;
+
+  if (el.querySelector('.name').contentEditable !== 'true') el.querySelector('.name').textContent = displayName(r);
+  el.querySelector('.dot').className = 'dot ' + (r.connected ? (v.link === false ? 'off' : 'on') : 'off');
+  const st = el.querySelector('.st');
+  st.className = 'chip st' + (v.mute ? ' mute' : '');
+  st.textContent = !r.connected ? '연결 끊김' : v.mute ? 'MUTE' : v.link === false ? '송신기 없음' : (r.demo ? '데모' : '연결됨');
+
+  el.querySelector('.freq').innerHTML = v.frequency == null ? '<span class="muted">— . — — —</span>'
+    : `${Number(v.frequency).toFixed(3)}<small>MHz</small>`;
+
+  const b = v.battery, batt = el.querySelector('.batt');
+  batt.className = 'batt' + (b == null ? '' : b <= lowThresh ? ' low' : b <= 40 ? ' mid' : '');
+  el.querySelector('.battfill').style.width = (b == null ? 0 : Math.max(0, Math.min(100, b))) + '%';
+  el.querySelector('.pct').textContent = b == null ? '—' : Math.round(b) + '%';
+  const t = v.batteryTime;
+  el.querySelector('.time').textContent = t == null ? '' : t < 60 ? `약 ${Math.round(t)}분` : `약 ${Math.floor(t/60)}시간 ${String(Math.round(t%60)).padStart(2,'0')}분`;
+
+  const lk = v.lock;
+  el.querySelector('.bLock').className = 'bLock' + (lk === true ? ' sel-lock' : '');
+  el.querySelector('.bOpen').className = 'bOpen' + (lk === false ? ' sel-open' : '');
+  el.querySelector('.kind').textContent = r.demo ? '데모 수신기' : (r.label + (lk == null ? ' · 잠금 상태 모름' : ''));
+  el.classList.toggle('alert', b != null && b <= lowThresh);
+}
+
+function showNoBle(force){
+  if (PREVIEW){ $('#noBle').classList.remove('hidden'); $('#noBle').innerHTML = '<b>미리보기 링크</b>예요. 화면 구성과 <b>데모</b>는 여기서 볼 수 있지만, 실제 수신기 연결과 오프라인 저장은 설치 주소에서만 돼요.'; return; }
+  if (hasBle && !force) return;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('#noBle').classList.remove('hidden');
+  $('#noBle').innerHTML = ios
+    ? '이 브라우저(사파리 등)는 블루투스 연결을 지원하지 않아요. 아이폰·아이패드에서는 앱스토어의 <b>Bluefy</b> 브라우저로 이 주소를 열어 주세요. (데모는 지금도 볼 수 있어요)'
+    : '이 브라우저는 블루투스 연결을 지원하지 않아요. <b>Chrome</b> 또는 <b>Edge</b>로 열어 주세요. 주소가 <b>https://</b> 이거나 localhost 여야 해요.';
+}
+
+function updateProfileNote(){
+  const keys = Object.keys(profile.fields || {});
+  const n = $('#profileNote');
+  const missing = ['frequency','lock'].filter(k => !keys.includes(k));
+  if (missing.length){
+    n.classList.remove('hidden');
+    n.innerHTML = `현재 프로파일: <b>${esc(profile.name || '')}</b> — 아직 지정되지 않은 항목: ${missing.map(k=>FIELD_LABEL[k]).join(', ')}.
+      <span class="muted">"BLE 탐색기" 탭에서 내 수신기의 해당 특성을 찾아 지정해 주세요.</span>`;
+  } else n.classList.add('hidden');
+}
+
+/* ---------------------------- 탐색기 ---------------------------- */
+function log(msg){
+  const el = $('#exLog');
+  const t = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  el.textContent = `[${t}] ${msg}\n` + el.textContent;
+}
+function refreshExDevices(){
+  const s = $('#exDevice'), cur = s.value;
+  s.innerHTML = [...receivers.values()].filter(r => !r.demo).map(r => `<option value="${esc(r.id)}">${esc(displayName(r))}</option>`).join('') || '<option value="">(연결된 실제 수신기 없음)</option>';
+  if (cur) s.value = cur;
+}
+const lastVals = new Map();
+async function scanTree(){
+  const r = receivers.get($('#exDevice').value);
+  const tree = $('#exTree');
+  if (!r){ tree.textContent = '먼저 "＋ 수신기 연결"로 실제 수신기를 연결하세요.'; return; }
+  tree.innerHTML = '읽는 중…';
+  let svcs = [];
+  try { svcs = await r.server.getPrimaryServices(); } catch(e){ tree.textContent = '서비스를 못 읽었어요: ' + e.message; return; }
+  let html = '';
+  for (const s of svcs){
+    html += `<div class="svc"><div class="uuid">서비스 ${esc(s.uuid)}</div>`;
+    let chars = []; try { chars = await s.getCharacteristics(); } catch {}
+    for (const c of chars){
+      r.chars.set(c.uuid, c);
+      const p = c.properties, props = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(' · ');
+      html += `<div class="chr" data-u="${esc(c.uuid)}"><div><div class="uuid">${esc(c.uuid)}</div><div class="small muted">${props}</div></div>
+        <div class="btns">${p.read?'<button data-a="read">읽기</button>':''}${(p.notify||p.indicate)?'<button data-a="sub">알림 받기</button>':''}
+        ${(p.write||p.writeWithoutResponse)?'<button data-a="write">쓰기</button>':''}<button data-a="map">항목 지정</button></div>
+        <div class="val"></div></div>`;
+    }
+    html += '</div>';
+  }
+  tree.innerHTML = html || '열 수 있는 서비스가 없어요. "프로파일 설정"에서 서비스 UUID를 추가한 뒤 다시 연결해 보세요.';
+  tree.querySelectorAll('[data-a="read"]').forEach(b => b.click());
+}
+function showVal(uuid, dv){
+  const box = document.querySelector(`.chr[data-u="${CSS.escape(uuid)}"] .val`);
+  const hex = toHex(dv);
+  const txt = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).replace(/[^\x20-\x7e가-힣]/g, '.');
+  if (box){ box.textContent = `${hex}   "${txt}"`; box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
+  const prev = lastVals.get(uuid);
+  if (prev !== hex) log(`${uuid.slice(0, 8)}… ${prev == null ? '' : prev + ' → '}${hex}`);
+  lastVals.set(uuid, hex);
+}
+$('#exTree').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const uuid = b.closest('.chr').dataset.u;
+  const r = receivers.get($('#exDevice').value); const c = r?.chars.get(uuid); if (!c) return;
+  try{
+    if (b.dataset.a === 'read') showVal(uuid, await c.readValue());
+    if (b.dataset.a === 'sub'){
+      if (!c._exBound){ c._exBound = true; c.addEventListener('characteristicvaluechanged', ev => showVal(uuid, ev.target.value)); }
+      await c.startNotifications(); b.textContent = '알림 중'; b.disabled = true;
+    }
+    if (b.dataset.a === 'write'){
+      const h = prompt('보낼 값 (16진수, 예: 01 또는 0a 00)'); if (!h) return;
+      if (!confirm(`정말 ${uuid}에 ${h} 를 보낼까요?\n잘못된 값을 보내면 수신기 설정이 바뀔 수 있어요.`)) return;
+      const bytes = fromHex(h);
+      if (c.properties.write) await c.writeValueWithResponse(bytes); else await c.writeValueWithoutResponse(bytes);
+      log(`쓰기 ${uuid.slice(0,8)}… ← ${h}`);
+    }
+    if (b.dataset.a === 'map') openMap(uuid, c);
+  }catch(err){ log(`오류(${uuid.slice(0,8)}…): ${err.message}`); }
+});
+setInterval(() => { if ($('#exAutoRead').checked && !$('#tab-explore').classList.contains('hidden')) document.querySelectorAll('#exTree [data-a="read"]').forEach(b => b.click()); }, 2000);
+
+let mapCtx = null;
+function openMap(uuid, c){
+  mapCtx = { uuid, c, service: c.service?.uuid };
+  $('#mapUuid').textContent = uuid;
+  const ex = Object.entries(profile.fields || {}).find(([, f]) => normUuid(f.char) === uuid);
+  if (ex){ const [k, f] = ex; $('#mapField').value = k; $('#mapType').value = f.type; $('#mapOffset').value = f.offset||0; $('#mapScale').value = f.scale??1; $('#mapAdd').value = f.add??0; $('#mapBit').value = f.bit||0;
+    $('#mapWriteOn').value = f.write?.on || ''; $('#mapWriteOff').value = f.write?.off || ''; }
+  updMapPreview(); $('#mapDlg').showModal();
+}
+function mapFromForm(){
+  const f = { service: mapCtx.service, char: mapCtx.uuid, type: $('#mapType').value, offset: +$('#mapOffset').value || 0,
+    scale: parseFloat($('#mapScale').value) || 1, add: parseFloat($('#mapAdd').value) || 0 };
+  if (f.type === 'bit') f.bit = +$('#mapBit').value || 0;
+  if ($('#mapField').value === 'lock' && ($('#mapWriteOn').value || $('#mapWriteOff').value)) f.write = { on: $('#mapWriteOn').value.trim(), off: $('#mapWriteOff').value.trim() };
+  return f;
+}
+function updMapPreview(){
+  $('#mapWriteRow').style.display = $('#mapField').value === 'lock' ? '' : 'none';
+  const hex = lastVals.get(mapCtx?.uuid);
+  if (!hex){ $('#mapPreview').textContent = '(먼저 "읽기"로 값을 받아 주세요)'; return; }
+  const dv = new DataView(fromHex(hex).buffer);
+  $('#mapPreview').textContent = `${hex} → ${JSON.stringify(decode(dv, mapFromForm()))}`;
+}
+['#mapField','#mapType','#mapOffset','#mapScale','#mapAdd','#mapBit'].forEach(s => $(s).addEventListener('input', updMapPreview));
+$('#mapDlg').addEventListener('close', async () => {
+  if ($('#mapDlg').returnValue !== 'ok' || !mapCtx) return;
+  const field = $('#mapField').value;
+  profile.fields = profile.fields || {};
+  profile.fields[field] = mapFromForm();
+  if (profile.name === DEFAULT_PROFILE.name) profile.name = '내 EW-D 프로파일';
+  if (mapCtx.service && !extraServices.map(normUuid).includes(mapCtx.service) && !STD_SERVICES.includes(mapCtx.service)){ extraServices.push(mapCtx.service); save(LS.svc, extraServices); }
+  save(LS.profile, profile); fillSettings(); updateProfileNote();
+  log(`항목 지정: ${FIELD_LABEL[field]} ← ${mapCtx.uuid}`);
+  for (const r of receivers.values()) if (!r.demo && r.connected) bindProfile(r);
+});
+
+/* ---------------------------- 설정 ---------------------------- */
+function fillSettings(){
+  $('#svcList').value = extraServices.join('\n');
+  $('#namePrefix').value = load(LS.prefix, '');
+  $('#profileJson').value = JSON.stringify(profile, null, 2);
+}
+$('#btnSaveProfile').onclick = () => {
+  try{
+    const p = JSON.parse($('#profileJson').value);
+    if (typeof p !== 'object' || !p.fields) throw new Error('"fields" 항목이 필요해요');
+    profile = p; save(LS.profile, profile);
+    extraServices = $('#svcList').value.split(/\s+/).filter(Boolean).map(normUuid); save(LS.svc, extraServices);
+    save(LS.prefix, $('#namePrefix').value.trim());
+    $('#profileMsg').textContent = '저장했어요. 새 서비스 UUID는 수신기를 다시 연결해야 적용돼요.'; $('#profileMsg').style.color = 'var(--ok)';
+    updateProfileNote();
+    for (const r of receivers.values()) if (!r.demo && r.connected) bindProfile(r);
+  }catch(e){ $('#profileMsg').textContent = 'JSON 오류: ' + e.message; $('#profileMsg').style.color = 'var(--danger)'; }
+};
+$('#btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify({ profile, services: extraServices, namePrefix: load(LS.prefix,'') }, null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'ewd-profile.json' }); a.click();
+};
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{
+    const j = JSON.parse(await f.text());
+    profile = j.profile || j; save(LS.profile, profile);
+    if (j.services){ extraServices = j.services; save(LS.svc, extraServices); }
+    if (j.namePrefix != null) save(LS.prefix, j.namePrefix);
+    fillSettings(); updateProfileNote(); $('#profileMsg').textContent = '불러왔어요.';
+  }catch(err){ say('파일을 읽지 못했어요: ' + err.message); }
+};
+$('#btnResetProfile').onclick = () => {
+  if (!confirm('프로파일과 서비스 목록을 처음 상태로 되돌릴까요?')) return;
+  profile = structuredClone(DEFAULT_PROFILE); extraServices = [];
+  save(LS.profile, profile); save(LS.svc, extraServices); fillSettings(); updateProfileNote();
+};
+
+/* ---------------------------- 공통 ---------------------------- */
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['monitor','explore','settings'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+$('#btnConnect').onclick = connectNew;
+$('#btnDemo').onclick = addDemo;
+$('#btnScan').onclick = scanTree;
+$('#btnClearLog').onclick = () => $('#exLog').textContent = '';
+$('#btnCopyLog').onclick = () => navigator.clipboard?.writeText($('#exLog').textContent);
+function setAll(on){
+  const real = [...receivers.values()].some(r => !r.demo);
+  if (real && !profile.fields?.lock?.write){ setLock({ demo: false }, on); return; } // 안내 메시지 한 번만
+  receivers.forEach(r => setLock(r, on));
+}
+$('#btnLockAll').onclick = () => setAll(true);
+$('#btnUnlockAll').onclick = () => setAll(false);
+$('#lowThresh').value = String(lowThresh);
+$('#lowThresh').onchange = e => { lowThresh = +e.target.value; save(LS.low, lowThresh); receivers.forEach(r => renderCard(r)); };
+
+showNoBle(); fillSettings(); updateProfileNote(); render(); refreshExDevices();
+/* ---------------------------- 오프라인 ---------------------------- */
+const offChip = $('#offChip');
+function setOff(cls, txt, tip){ offChip.className = 'ghost ' + cls; offChip.textContent = txt; offChip.dataset.tip = tip; }
+async function checkOffline(){
+  if (PREVIEW){ offChip.classList.add('hidden'); return; }
+  const net = navigator.onLine ? '' : ' (지금 인터넷 없음)';
+  if (location.protocol === 'file:'){ setOff('ok', '✓ 오프라인 파일' + net, '파일로 바로 연 상태라 인터넷이 필요 없어요.'); return; }
+  if (!('serviceWorker' in navigator) || !window.caches){ setOff('no', '오프라인 저장 불가', '이 브라우저는 오프라인 저장을 지원하지 않아요. "ewd-offline.html" 파일을 기기에 저장해서 여세요.'); return; }
+  const keys = await caches.keys().catch(() => []);
+  let ok = false;
+  for (const k of keys){ if (k.startsWith('ewd-') && await (await caches.open(k)).match('index.html')) ok = true; }
+  if (ok && navigator.serviceWorker.controller) setOff('ok', '✓ 오프라인 준비됨' + net, '인터넷 없이도 이 주소가 열려요. 공연장 가기 전에 비행기 모드로 한 번 확인해 보세요.');
+  else setOff('wait', '오프라인 준비 중…', '인터넷이 연결된 상태로 잠시 기다린 뒤 새로고침 해 주세요.');
+}
+offChip.onclick = () => say(offChip.dataset.tip || '');
+addEventListener('online', checkOffline); addEventListener('offline', checkOffline);
+if (!PREVIEW && 'serviceWorker' in navigator && location.protocol !== 'file:'){
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(checkOffline).catch(checkOffline);
+  navigator.serviceWorker.addEventListener('controllerchange', checkOffline);
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'cached') checkOffline(); });
+  // 저장 공간이 부족해도 브라우저가 지우지 않도록 요청
+  navigator.storage?.persist?.().catch(() => {});
+}
+checkOffline();
+</script>
+</body>
+</html>

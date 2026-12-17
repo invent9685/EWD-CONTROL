@@ -205,7 +205,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18b (게인·AF OUT·뮤트락·주파수 변경)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18c (기능 찾기 60초 기록)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -225,14 +225,15 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         </div></div>
 
         <div class="step" id="st2"><div class="num">2</div><div>
-          <b>변화 기록 (30초)</b>
-          <p>버튼을 누른 뒤 30초 동안 <b>마이크(송신기)만</b> 만져 주세요. <b>수신기 버튼은 누르지 마세요</b> (블루투스가 꺼져요). 하나 할 때마다 <b>2~3초씩 쉬어</b> 주세요.</p>
+          <b>변화 기록 (60초) — 기능 찾기</b>
+          <p>버튼을 누른 뒤 60초 동안, <b>수신기 본체 버튼</b>으로 아래를 차례로 해 주세요. 하나 할 때마다 <b>5초씩 쉬어</b> 주세요. 도중에 블루투스가 끊겨도 거기까지 기록돼요.</p>
           <ul class="chk">
-            <li>🎤 마이크에 대고 "아~" 하고 3초 말하기</li>
-            <li>🔇 마이크의 뮤트 스위치 켜기 → 끄기</li>
-            <li>⏻ 마이크 전원 끄기 → 5초 뒤 켜기</li>
+            <li>📻 CHANNEL: 채널 하나 바꾸기 → 5초 → 원래 채널로</li>
+            <li>🔍 AUTO SCAN: 오토스캔 한 번 실행</li>
+            <li>🎛 TUNE: 주파수 한 칸 바꾸기 → 5초 → 원래대로</li>
+            <li>🔒 MUTE LOCK: 켜기 → 5초 → 끄기</li>
           </ul>
-          <button id="btnRec">② 변화 기록 30초</button><span class="done">✓ 완료</span>
+          <button id="btnRec">② 변화 기록 60초</button><span class="done">✓ 완료</span>
           <div id="recBig" class="recbig hidden"></div>
         </div></div>
 
@@ -603,7 +604,13 @@ async function recordChanges(){
     const hex = toHex(dv), key = r.id + c.uuid, prev = last.get(key);
     if (prev === hex) return;
     last.set(key, hex);
-    if (prev != null) outAdd(`${((Date.now() - t0) / 1000).toFixed(1)}초 ${r.label} ${c.uuid.slice(0, 8)} (${how}) ${prev} → ${hex}  "${asc(dv)}"`);
+    if (prev == null) return;
+    const sec = ((Date.now() - t0) / 1000).toFixed(1), id = c.uuid.slice(0, 13);
+    if (dv.byteLength > 24){
+      const a = prev.split(' '), b = hex.split(' '), diff = [];
+      b.forEach((x, k) => { if (a[k] !== x) diff.push(k); });
+      outAdd(`${sec}초 ${r.label} ${id} (${how}) ${dv.byteLength}바이트, 바뀐 자리 ${diff.length}곳 [${diff.slice(0, 12).join(',')}${diff.length > 12 ? '…' : ''}] 앞부분 ${b.slice(0, 24).join(' ')}`);
+    } else outAdd(`${sec}초 ${r.label} ${id} (${how}) ${prev} → ${hex}  "${asc(dv)}"`);
   };
   for (const r of rs) for (const c of r.chars.values()){
     if (c.properties.notify || c.properties.indicate){
@@ -614,11 +621,11 @@ async function recordChanges(){
   }
   // 처음 값
   for (const r of rs) for (const c of r.chars.values()) if (c.properties.read){ try { const dv = await c.readValue(); last.set(r.id + c.uuid, toHex(dv)); } catch {} }
-  while (Date.now() - t0 < 30000){
-    const left = 30 - ((Date.now() - t0) / 1000 | 0);
+  while (Date.now() - t0 < 60000){
+    const left = 60 - ((Date.now() - t0) / 1000 | 0);
     btn.textContent = `기록 중… ${left}초`;
     $('#recBig').classList.remove('hidden');
-    $('#recBig').textContent = `⏺ 기록 중 — 남은 시간 ${left}초\n마이크(송신기)만 만져 주세요 — 수신기 버튼은 누르지 마세요`;
+    $('#recBig').textContent = `⏺ 기록 중 — 남은 시간 ${left}초\n수신기 버튼으로 CHANNEL · AUTO SCAN · TUNE · MUTE LOCK을 차례로`;
     for (const r of rs) for (const c of r.chars.values()){
       if (!c.properties.read || c.properties.notify) continue;
       try { note(r, c, await c.readValue(), '읽기'); } catch {}
@@ -626,7 +633,7 @@ async function recordChanges(){
     await sleep(700);
   }
   for (const [c, h] of handlers) c.removeEventListener('characteristicvaluechanged', h);
-  btn.textContent = '② 변화 기록 30초';
+  btn.textContent = '② 변화 기록 60초';
   $('#recBig').classList.add('hidden');
   outAdd('== 변화 기록 끝 ==');
   recording = false;

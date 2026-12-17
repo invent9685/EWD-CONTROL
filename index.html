@@ -78,6 +78,13 @@ main{padding:14px 16px}
 
 .vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .vals .st3 b{font-family:var(--mono);font-size:18px}
+.vals .st3{min-width:0;overflow:hidden;padding:6px}
+.adj{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:2px}
+.adj b{min-width:0;overflow:hidden;text-overflow:clip;font-size:15px!important}
+.adj button{min-height:38px;min-width:0;width:34px;padding:0;font-size:20px;font-weight:700}
+.adj button:disabled{opacity:.4}
+.freq{cursor:pointer}.freq.edit{outline:2px solid var(--amber);border-radius:8px}
+.freqhint{font-size:11px;color:var(--muted);margin-top:-6px}
 .states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .st3{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;background:var(--panel-2)}
 .st3 small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
@@ -175,8 +182,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
     <div id="grid" class="grid"></div>
     <div id="allBar" class="allbar hidden">
-      <button id="btnLockAll">🔒 전체 잠금</button>
-      <button id="btnUnlockAll">🔓 전체 활성화</button>
+      <button id="btnLockAll">🔒 전체 뮤트락 켜기</button>
+      <button id="btnUnlockAll">🔓 전체 뮤트락 끄기</button>
     </div>
   </section>
 
@@ -197,7 +204,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18a (연결 시작 신호·게인·AF OUT·잠금)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18b (게인·AF OUT·뮤트락·주파수 변경)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -400,7 +407,7 @@ const DEFAULT_PROFILE = {
   },
 };
 const OLD_DEFAULT_NAMES = ['기본(표준 배터리 서비스만)', 'EW-D EM 기본 (2026-12-17 확인)'];
-const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', gain:'게인', afOut:'AF OUT', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
+const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'뮤트락(송신기 뮤트 스위치 잠금)', gain:'게인', afOut:'AF OUT', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
 
 let profile = load(LS.profile, DEFAULT_PROFILE);
 // 예전 기본값을 쓰던 사람은 새로 찾은 기본값으로 바꿈 (직접 만든 프로파일은 그대로 둠)
@@ -765,6 +772,65 @@ async function sessionStart(r){
   if (!c) return;
   try { await c.writeValueWithResponse(new Uint8Array([1])); diag(`${r.label}: 연결 시작 신호 보냄`); }
   catch(e){ diag(`${r.label}: 연결 시작 신호 실패 (${e.name}: ${e.message})`); }
+  // 주파수 대역 (시작 Hz / 간격 Hz / 칸 수)
+  try {
+    const rd = async u => (await r.chars.get(u).readValue()).getUint32(0, true);
+    r.band = { start: await rd(BAND.start), step: await rd(BAND.step), count: await rd(BAND.count) };
+    if (!r.band.step || !r.band.count) r.band = null;
+  } catch { r.band = null; }
+}
+
+/* ------------------- 게인 · AF OUT · 주파수 바꾸기 ------------------- */
+const BAND = { start: '63332007-0003-4960-a2e2-6bdd7fede649', step: '63332007-0004-4960-a2e2-6bdd7fede649', count: '63332007-0005-4960-a2e2-6bdd7fede649' };
+const FREQ_CHAR = '63332007-0006-4960-a2e2-6bdd7fede649';
+// 한 번 누를 때 바뀌는 양 (공식 앱 기록: 게인 3→6, AF OUT 0→6). 범위는 EW-D 설명서 기준으로 제한
+const STEP = { gain: { step: 3, min: -3, max: 42 }, afOut: { step: 6, min: -24, max: 18 } };
+
+async function writeInt(c, val){
+  let len = 4; try { len = (await c.readValue()).byteLength || 4; } catch {}
+  const dv = new DataView(new ArrayBuffer(len));
+  if (len >= 4) dv.setInt32(0, val, true); else if (len === 2) dv.setInt16(0, val, true); else dv.setInt8(0, val);
+  await c.writeValueWithResponse(new Uint8Array(dv.buffer));
+}
+async function stepValue(r, field, dir){
+  const lim = STEP[field], cur = r.v[field];
+  if (cur == null || r.busy) return;
+  const val = Math.max(lim.min, Math.min(lim.max, Math.round(cur) + dir * lim.step));
+  if (val === cur) return;
+  const label = field === 'gain' ? '게인' : 'AF OUT';
+  if (r.demo){ r.v[field] = val; renderCard(r); return; }
+  const f = profile.fields?.[field], c = f && r.chars.get(normUuid(f.char));
+  if (!c){ say(`이 수신기에서 ${label} 칸을 찾지 못했어요.`); return; }
+  r.busy = true; renderCard(r);
+  try {
+    await writeInt(c, val);
+    r.v[field] = decode(await c.readValue(), f);
+    diag(`${r.label}: ${label} ${cur} → ${r.v[field]} dB`);
+  } catch(e){ say(`${label} 변경 실패: ${e.message}`); }
+  r.busy = false; renderCard(r);
+}
+async function setFrequency(r, mhz){
+  let hz = Math.round(mhz * 1e6);
+  const b = r.band;
+  if (b){
+    const k = Math.round((hz - b.start) / b.step);
+    if (k < 0 || k >= b.count){ say(`이 수신기는 ${(b.start/1e6).toFixed(3)}–${((b.start + b.step*(b.count-1))/1e6).toFixed(3)} MHz만 돼요.`); return; }
+    hz = b.start + k * b.step; // 간격에 맞춤
+  }
+  const show = (hz / 1e6).toFixed(3);
+  if (!confirm(`${displayName(r)} 주파수를 ${show} MHz로 바꿀까요?\n바꾸는 순간 소리가 잠깐 끊길 수 있어요.`)) return;
+  if (r.demo){ r.v.frequency = hz / 1e6; renderCard(r); return; }
+  const c = r.chars.get(FREQ_CHAR);
+  if (!c){ say('이 수신기에서 주파수 칸을 찾지 못했어요.'); return; }
+  try {
+    const dv = new DataView(new ArrayBuffer(4)); dv.setUint32(0, hz, true);
+    await c.writeValueWithResponse(new Uint8Array(dv.buffer));
+    await sleep(300);
+    r.v.frequency = (await c.readValue()).getUint32(0, true) / 1e6;
+    diag(`${r.label}: 주파수 → ${r.v.frequency.toFixed(3)} MHz`);
+    say(r.v.frequency.toFixed(3) === show ? `주파수를 ${show} MHz로 바꿨어요. 송신기 연결 상태를 확인해 주세요.` : `수신기가 ${r.v.frequency.toFixed(3)} MHz로 맞췄어요.`);
+  } catch(e){ say('주파수 변경 실패: ' + e.message); }
+  renderCard(r);
 }
 
 /** 연결이 끊기면 다시 붙을 때까지 재시도 (자동 연결이 꺼져 있으면 5번까지만) */
@@ -842,7 +908,7 @@ setInterval(async () => {
 async function setLock(r, on){
   if (r.demo){ r.v.lock = on; renderCard(r); return; }
   const f = profile.fields?.lock;
-  if (!f || !f.write){ say('잠금 쓰기 값이 아직 지정되지 않았어요.\n⚙ 설정 → 고급에서 잠금 값을 찾아 지정해 주세요.'); return; }
+  if (!f || !f.write){ say('뮤트락 칸이 아직 지정되지 않았어요.'); return; }
   const c = r.chars.get(normUuid(f.char));
   if (!c){ say('이 수신기에서 잠금 특성을 찾지 못했어요.'); return; }
   const bytes = fromHex(on ? f.write.on : f.write.off);
@@ -851,8 +917,8 @@ async function setLock(r, on){
     else await c.writeValueWithoutResponse(bytes);
     r.v.lock = on;
     if (c.properties.read) r.v.lock = decode(await c.readValue(), f);
-    log(`${r.label}: 잠금 ${on ? '켜기' : '끄기'} 전송 (${toHex(new DataView(bytes.buffer))})`);
-  }catch(e){ say('잠금 변경 실패: ' + e.message); }
+    log(`${r.label}: 뮤트락 ${on ? '켜기' : '끄기'} 전송 (${toHex(new DataView(bytes.buffer))})`);
+  }catch(e){ say('뮤트락 변경 실패: ' + e.message); }
   renderCard(r);
 }
 
@@ -911,23 +977,44 @@ function cardEl(r){
   el.className = 'card'; el.dataset.id = r.id;
   el.innerHTML = `
     <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
-    <div class="freq"></div>
+    <div class="freq" title="눌러서 주파수 바꾸기"></div>
+    <div class="freqhint"></div>
     <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
     <div class="meters">
       <b>AF</b><div class="meter"><i class="af"></i></div><span class="v afv"></span>
       <b>RF</b><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
     </div>
     <div class="vals">
-      <div class="st3 vGain"><small>게인</small><b></b></div>
-      <div class="st3 vOut"><small>AF OUT</small><b></b></div>
+      <div class="st3 vGain"><small>게인 (dB)</small><div class="adj"><button class="dn">−</button><b></b><button class="up">+</button></div></div>
+      <div class="st3 vOut"><small>AF OUT (dB)</small><div class="adj"><button class="dn">−</button><b></b><button class="up">+</button></div></div>
     </div>
     <div class="states">
       <div class="st3 sMute"><small>마이크</small><b></b></div>
+      <div class="st3 sRx"><small>뮤트락</small><b></b></div>
       <div class="st3 sTx"><small>송신기</small><b></b></div>
-      <div class="st3 sRx"><small>수신기</small><b></b></div>
     </div>
-    <div class="lockrow"><button class="bLock">🔒 잠금</button><button class="bOpen">🔓 활성화</button></div>
+    <div class="lockrow"><button class="bLock">🔒 뮤트락</button><button class="bOpen">🔓 뮤트락 해제</button></div>
 `;
+  el.querySelector('.vGain .dn').onclick = () => stepValue(r, 'gain', -1);
+  el.querySelector('.vGain .up').onclick = () => stepValue(r, 'gain', +1);
+  el.querySelector('.vOut .dn').onclick = () => stepValue(r, 'afOut', -1);
+  el.querySelector('.vOut .up').onclick = () => stepValue(r, 'afOut', +1);
+  const fq = el.querySelector('.freq');
+  fq.onclick = () => {
+    if (fq.contentEditable === 'true') return;
+    if (r.v.frequency == null){ say('주파수를 아직 못 읽었어요.'); return; }
+    fq.classList.add('edit'); fq.contentEditable = 'true'; fq.textContent = Number(r.v.frequency).toFixed(3); fq.focus();
+    getSelection().selectAllChildren(fq);
+    const done = ok => {
+      fq.onblur = fq.onkeydown = null; // 먼저 지워야 contentEditable을 끌 때 blur가 다시 부르지 않음
+      const mhz = parseFloat(fq.textContent.replace(',', '.'));
+      fq.contentEditable = 'false'; fq.classList.remove('edit');
+      renderCard(r);
+      if (ok && !isNaN(mhz) && Math.abs(mhz - r.v.frequency) > 0.0005) setFrequency(r, mhz);
+    };
+    fq.onblur = () => done(false);
+    fq.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); done(true); } if (e.key === 'Escape') done(false); };
+  };
   el.querySelector('.bLock').onclick = () => setLock(r, true);
   el.querySelector('.bOpen').onclick = () => setLock(r, false);
   const nm = el.querySelector('.name');
@@ -994,7 +1081,7 @@ function renderCard(r){
   st.className = 'chip st' + (!r.connected || v.link === false ? ' mute' : '');
   st.textContent = !r.connected ? (r.retrying ? '다시 연결 중…' : '연결 끊김') : v.link === false ? '송신기 없음' : (r.demo ? '데모' : '연결됨');
 
-  el.querySelector('.freq').innerHTML = v.frequency == null ? '<span class="muted">— . — — —</span>'
+  if (el.querySelector('.freq').contentEditable !== 'true') el.querySelector('.freq').innerHTML = v.frequency == null ? '<span class="muted">— . — — —</span>'
     : `${Number(v.frequency).toFixed(3)}<small>MHz</small>`;
 
   const b = v.battery, batt = el.querySelector('.batt');
@@ -1006,16 +1093,23 @@ function renderCard(r){
 
   const lk = v.lock;
   const db = x => x == null || isNaN(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x * 10) / 10)} dB`;
-  el.querySelector('.vGain b').textContent = db(v.gain);
-  el.querySelector('.vOut b').textContent = db(v.afOut);
+  const num = x => x == null || isNaN(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x))}`;
+  el.querySelector('.vGain b').textContent = num(v.gain);
+  el.querySelector('.vOut b').textContent = num(v.afOut);
   const box = (sel, val, onTxt, offTxt, onCls, offCls) => {
     const e = el.querySelector(sel);
     e.className = 'st3 ' + sel.slice(1) + (val === true ? ' ' + onCls : val === false ? ' ' + offCls : '');
     e.querySelector('b').textContent = val === true ? onTxt : val === false ? offTxt : '—';
   };
   box('.sMute', r.connected && v.link !== false ? v.mute : null, '🔇 뮤트', '🎤 켜짐', 'red', 'green');
-  box('.sTx', v.link === false ? null : v.txLock, '🔒 잠김', '🔓 풀림', 'red', 'green');
-  box('.sRx', lk, '🔒 잠김', '🔓 풀림', 'red', 'green');
+  box('.sRx', lk, '🔒 켜짐', '🔓 꺼짐', 'red', 'green');
+  box('.sTx', r.connected ? (v.link == null ? null : !v.link) : null, '❌ 없음', '📶 연결', 'red', 'green');
+  el.querySelector('.freqhint').textContent = r.band ? `${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
+  for (const [sel, k] of [['.vGain', 'gain'], ['.vOut', 'afOut']]){
+    const lim = STEP[k], x = v[k];
+    el.querySelector(sel + ' .dn').disabled = r.busy || x == null || x <= lim.min;
+    el.querySelector(sel + ' .up').disabled = r.busy || x == null || x >= lim.max;
+  }
   el.querySelector('.bLock').className = 'bLock' + (lk === true ? ' sel-lock' : '');
   el.querySelector('.bOpen').className = 'bOpen' + (lk === false ? ' sel-open' : '');
   el.classList.toggle('alert', b != null && b <= lowThresh);

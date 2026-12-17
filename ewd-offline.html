@@ -139,6 +139,16 @@ details .panel{background:var(--panel-2)}
 ul.help{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
 a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700}
 a.btnlink.primary{background:var(--amber);color:#1b1a17}
+.step{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel-2)}
+.step .num{width:36px;height:36px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-weight:700}
+.step p{margin:4px 0 8px;font-size:14px;line-height:1.55}
+.step.now{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
+.step.now .num{background:var(--amber);color:#1b1a17}
+.step.now button{background:var(--amber);color:#1b1a17;border-color:var(--amber);font-weight:700}
+.step .done{display:none;color:var(--ok);margin-left:10px;font-weight:700}
+.step.ok .done{display:inline}.step.ok .num{background:var(--ok);color:#0f1a12}
+ul.chk{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.9}
+.recbig{font-size:20px;font-weight:700;color:var(--amber);margin-top:10px;line-height:1.5;white-space:pre-line}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 </style>
 </head>
@@ -161,7 +171,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <p class="hint" style="margin-top:14px"><button id="btnPickAll" class="ghost" style="font-size:14px">목록에 수신기가 없나요? 모든 블루투스 기기에서 찾기</button></p>
     </div>
     <div id="needMap" class="banner warn hidden">
-      <b>수신기는 연결됐는데 정보가 안 보이나요?</b> 수신기 안의 값을 읽어서 보내 주시면 화면에 뜨게 맞춰 드려요.
+      <b>수신기는 연결됐는데 정보가 안 보이나요?</b> 처음 한 번, 수신기 안의 값을 읽어서 보내 주시면 화면에 뜨게 맞춰 드려요. 아래 버튼을 누르면 3단계 안내가 나와요.
       <div class="row" style="margin-top:8px"><button id="btnGoDump" class="primary">📋 수신기 정보 읽기</button></div>
     </div>
     <div id="grid" class="grid"></div>
@@ -188,7 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted">앱 버전: 2026-12-17b (정보 읽기 버튼)</div>
+      <div class="row small muted">앱 버전: 2026-12-17c (3단계 안내)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -196,14 +206,40 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <p class="small muted" style="margin-top:0">연결 과정이 단계별로 기록돼요. 잘 안 되면 <b>진단 정보 복사</b>를 눌러 보내 주세요.</p>
       <div id="diagLog" class="log"></div>
       <div class="row"><button id="btnDiagCopy" class="primary">진단 정보 복사</button><button id="btnDiagClear" class="ghost">기록 지우기</button></div>
-      <h2 style="margin-top:16px">수신기 정보 읽기 (값이 "—"로만 나올 때)</h2>
-      <ol class="help" style="margin-bottom:8px">
-        <li><b>① 기능 목록 읽기</b>: 수신기 안의 모든 값을 읽어요.</li>
-        <li><b>② 변화 기록 30초</b>: 누른 뒤 30초 동안 수신기에서 <b>잠금 켜고 끄기 · 뮤트 · 게인 · AF OUT · 주파수</b>를 하나씩 바꿔 보세요. 마이크에 말도 해 보세요.</li>
-        <li><b>결과 복사</b>를 눌러 대화창에 붙여넣어 보내 주세요.</li>
-      </ol>
-      <div class="row"><button id="btnDump">① 기능 목록 읽기</button><button id="btnRec">② 변화 기록 30초</button><button id="btnDumpCopy" class="primary">결과 복사</button></div>
-      <textarea id="dumpOut" rows="10" readonly placeholder="결과가 여기에 나와요"></textarea>
+      <div id="wiz">
+        <h2 style="margin-top:16px">수신기 정보 읽기 — 3단계</h2>
+        <p class="small muted" style="margin-top:0">수신기를 <b>연결한 상태</b>에서 위에서부터 차례로 하세요. 지금 할 단계가 <b style="color:var(--amber)">노란색</b>으로 표시돼요. (처음 한 번만 하면 돼요)</p>
+
+        <div class="step" id="st1"><div class="num">1</div><div>
+          <b>기능 목록 읽기</b>
+          <p>버튼을 누르고 <b>5초쯤</b> 기다리세요. 수신기 안의 값을 모두 읽어요. 연결된 수신기 전부를 한 번에 읽어요.</p>
+          <button id="btnDump">① 기능 목록 읽기</button><span class="done">✓ 완료</span>
+        </div></div>
+
+        <div class="step" id="st2"><div class="num">2</div><div>
+          <b>변화 기록 (30초)</b>
+          <p>버튼을 누른 뒤 30초 동안, <b>수신기 한 대만</b> 골라서 아래를 차례로 해 주세요. 하나 할 때마다 <b>2~3초씩 쉬어</b> 주세요.</p>
+          <ul class="chk">
+            <li>🔒 수신기 잠금 켜기 → 끄기</li>
+            <li>🔇 마이크 뮤트 켜기 → 끄기</li>
+            <li>🎚 게인 한 칸 올리기</li>
+            <li>🔊 AF OUT 한 칸 올리기</li>
+            <li>🎤 마이크에 대고 "아~" 하고 말하기</li>
+          </ul>
+          <button id="btnRec">② 변화 기록 30초</button><span class="done">✓ 완료</span>
+          <div id="recBig" class="recbig hidden"></div>
+        </div></div>
+
+        <div class="step" id="st3"><div class="num">3</div><div>
+          <b>결과 보내기</b>
+          <p><b>③ 결과 복사</b>를 누른 뒤, Claude 대화창에 <b>붙여넣기</b>(Ctrl+V / 맥은 ⌘V) 하고 <b>2단계에서 바꾼 수신기 이름</b>을 같이 적어서 보내 주세요.</p>
+          <button id="btnDumpCopy">③ 결과 복사</button><span class="done">✓ 복사됨</span>
+        </div></div>
+
+        <details><summary class="small muted">읽은 내용 보기</summary>
+          <textarea id="dumpOut" rows="10" readonly placeholder="결과가 여기에 나와요"></textarea>
+        </details>
+      </div>
     </details>
 
     <details class="panel">
@@ -483,6 +519,9 @@ function explain(e){
 /* ---------- 수신기 정보 읽기 / 변화 기록 ---------- */
 const realConnected = () => [...receivers.values()].filter(r => !r.demo && r.connected);
 const asc = dv => new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).replace(/[^\x20-\x7e가-힣]/g, '.');
+function wizStep(n){
+  [1,2,3].forEach(i => { const e = $('#st' + i); e.classList.toggle('ok', i < n || (n === 4 && i === 3)); e.classList.toggle('now', i === n); });
+}
 function outAdd(t){ const o = $('#dumpOut'); o.value += (o.value ? '\n' : '') + t; o.scrollTop = o.scrollHeight; }
 async function dumpAll(){
   const rs = realConnected();
@@ -509,7 +548,8 @@ async function dumpAll(){
     }
   }
   outAdd('== 끝 ==');
-  say('기능 목록을 읽었어요. "결과 복사"로 보내 주세요.');
+  wizStep(2);
+  say('1단계 완료! 이제 ② 변화 기록 30초를 눌러 주세요.');
 }
 let recording = false;
 async function recordChanges(){
@@ -535,7 +575,10 @@ async function recordChanges(){
   // 처음 값
   for (const r of rs) for (const c of r.chars.values()) if (c.properties.read){ try { const dv = await c.readValue(); last.set(r.id + c.uuid, toHex(dv)); } catch {} }
   while (Date.now() - t0 < 30000){
-    btn.textContent = `기록 중… ${30 - ((Date.now() - t0) / 1000 | 0)}초`;
+    const left = 30 - ((Date.now() - t0) / 1000 | 0);
+    btn.textContent = `기록 중… ${left}초`;
+    $('#recBig').classList.remove('hidden');
+    $('#recBig').textContent = `⏺ 기록 중 — 남은 시간 ${left}초\n지금 수신기에서 잠금·뮤트·게인·AF OUT을 바꿔 주세요`;
     for (const r of rs) for (const c of r.chars.values()){
       if (!c.properties.read || c.properties.notify) continue;
       try { note(r, c, await c.readValue(), '읽기'); } catch {}
@@ -544,9 +587,11 @@ async function recordChanges(){
   }
   for (const [c, h] of handlers) c.removeEventListener('characteristicvaluechanged', h);
   btn.textContent = '② 변화 기록 30초';
+  $('#recBig').classList.add('hidden');
   outAdd('== 변화 기록 끝 ==');
   recording = false;
-  say('기록이 끝났어요. "결과 복사"로 보내 주세요.');
+  wizStep(3);
+  say('2단계 완료! 이제 ③ 결과 복사를 눌러 대화창에 붙여넣어 주세요.');
 }
 
 const AUTO = () => load(LS.auto, true);
@@ -1145,6 +1190,7 @@ $('#lowThresh').onchange = e => { lowThresh = +e.target.value; save(LS.low, lowT
 $('#btnPick').onclick = () => pickDevice();
 $('#btnPickAll').onclick = () => pickDevice(undefined, true);
 $('#btnDump').onclick = dumpAll;
+wizStep(1);
 $('#btnGoDump').onclick = () => {
   showTab('settings'); $('#diagPanel').open = true;
   setTimeout(() => $('#btnDump').scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
@@ -1152,8 +1198,9 @@ $('#btnGoDump').onclick = () => {
 $('#btnRec').onclick = recordChanges;
 $('#btnDumpCopy').onclick = async () => {
   const t = $('#dumpOut').value + '\n\n' + diagReport();
-  try { await navigator.clipboard.writeText(t); say('복사했어요. 대화창에 붙여넣어 보내 주세요.'); }
-  catch { $('#dumpOut').select(); say('글자가 선택됐어요. 복사(Ctrl+C / ⌘C)해서 보내 주세요.'); }
+  if (!$('#dumpOut').value){ say('먼저 ① 기능 목록 읽기를 눌러 주세요.'); return; }
+  try { await navigator.clipboard.writeText(t); wizStep(4); say('복사했어요! Claude 대화창에 붙여넣기(Ctrl+V / ⌘V) 하고, 2단계에서 바꾼 수신기 이름을 적어서 보내 주세요.'); }
+  catch { $('#dumpOut').closest('details').open = true; $('#dumpOut').select(); say('자동 복사가 안 돼서 글자를 선택해 뒀어요. Ctrl+C(맥은 ⌘C)로 복사해서 보내 주세요.'); }
 };
 $('#btnDiagCopy').onclick = async () => {
   const t = diagReport();

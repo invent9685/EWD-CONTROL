@@ -205,7 +205,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18c (기능 찾기 60초 기록)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18d (수신기 목록 중복 정리)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -467,6 +467,7 @@ function allServices(){
 
 /* ---------------------------- 스캔·연결 ---------------------------- */
 let known = load(LS.known, []); // [{id, name, last}]
+known.sort((a, b) => (b.last || 0) - (a.last || 0)); dedupeKnown(); save(LS.known, known);
 const sysDevices = new Map();    // 브라우저가 기억하는 기기(getDevices) id -> BluetoothDevice
 
 function bleBlocked(){
@@ -685,10 +686,15 @@ async function connectDevice(device, quiet){
   }
 }
 
+// 같은 기기: id가 같거나, 이름(수신기 시리얼)이 같으면 같은 수신기로 봄 (맥에서 기기를 지웠다 다시 연결하면 id가 바뀜)
+const sameDev = (k, id, name) => k.id === id || (!!name && k.name === name);
+function dedupeKnown(){
+  const seen = new Set();
+  known = known.filter(k => { const key = k.name && k.name !== '이름 없는 기기' ? 'n:' + k.name : 'i:' + k.id; if (seen.has(key)) return false; seen.add(key); return true; });
+}
 function remember(device){
-  known = known.filter(k => k.id !== device.id);
-  const prev = known.find(k => k.id === device.id);
-  known = known.filter(k => k.id !== device.id);
+  const prev = known.find(k => sameDev(k, device.id, device.name));
+  known = known.filter(k => !sameDev(k, device.id, device.name));
   known.unshift({ id: device.id, name: device.name || '이름 없는 기기', last: Date.now(), senn: !!(device._senn || prev?.senn) });
   save(LS.known, known);
   sysDevices.set(device.id, device);

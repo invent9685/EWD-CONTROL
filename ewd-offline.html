@@ -77,6 +77,12 @@ main{padding:14px 16px}
 .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ok) 70%,var(--amber) 85%,var(--danger));width:0;transition:width .15s}
 .meters .v{font-family:var(--mono);text-align:right}
 
+.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.st3{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;background:var(--panel-2)}
+.st3 small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.st3 b{font-size:15px;white-space:nowrap}
+.st3.red{border-color:var(--danger);background:rgba(208,88,60,.16)}.st3.red b{color:#ff8a6e}
+.st3.green{border-color:var(--ok);background:rgba(90,164,105,.14)}.st3.green b{color:#8fd39d}
 .lockrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lockrow button{font-weight:700;font-size:15px;min-height:52px}
 .lockrow button.sel-lock{background:var(--danger);border-color:var(--danger);color:#fff}
@@ -245,7 +251,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
           <option value="frequency">주파수</option>
           <option value="rf">RF 레벨</option>
           <option value="af">AF(오디오) 레벨</option>
-          <option value="lock">잠금 상태 (읽기+쓰기)</option>
+          <option value="lock">수신기 잠금 상태 (읽기+쓰기)</option>
+          <option value="txLock">송신기 잠금 상태</option>
           <option value="mute">뮤트 상태</option>
           <option value="link">송신기 연결 상태</option>
           <option value="name">채널 이름</option>
@@ -302,7 +309,7 @@ const DEFAULT_PROFILE = {
     battery: { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
   },
 };
-const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
+const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
 
 let profile = load(LS.profile, DEFAULT_PROFILE);
 let extraServices = load(LS.svc, []);
@@ -552,7 +559,7 @@ function addDemo(){
     const id = 'demo-' + i;
     if (receivers.has(id)) return;
     receivers.set(id, { id, label: n, demo: true, connected: true, chars: new Map(),
-      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, mute: i === 2, link: i !== 3 } });
+      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, txLock: i < 2, mute: i === 2, link: i !== 3 } });
   });
   render(); refreshExDevices();
 }
@@ -594,8 +601,13 @@ function cardEl(r){
     <div class="freq"></div>
     <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
     <div class="meters">
-      <b>RF</b><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
       <b>AF</b><div class="meter"><i class="af"></i></div><span class="v afv"></span>
+      <b>RF</b><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
+    </div>
+    <div class="states">
+      <div class="st3 sMute"><small>마이크</small><b></b></div>
+      <div class="st3 sTx"><small>송신기</small><b></b></div>
+      <div class="st3 sRx"><small>수신기</small><b></b></div>
     </div>
     <div class="lockrow"><button class="bLock">🔒 잠금</button><button class="bOpen">🔓 활성화</button></div>
 `;
@@ -635,8 +647,8 @@ function renderCard(r){
   if (el.querySelector('.name').contentEditable !== 'true') el.querySelector('.name').textContent = displayName(r);
   el.querySelector('.dot').className = 'dot ' + (r.connected ? (v.link === false ? 'off' : 'on') : 'off');
   const st = el.querySelector('.st');
-  st.className = 'chip st' + (v.mute ? ' mute' : '');
-  st.textContent = !r.connected ? '연결 끊김' : v.mute ? 'MUTE' : v.link === false ? '송신기 없음' : (r.demo ? '데모' : '연결됨');
+  st.className = 'chip st' + (!r.connected || v.link === false ? ' mute' : '');
+  st.textContent = !r.connected ? '연결 끊김' : v.link === false ? '송신기 없음' : (r.demo ? '데모' : '연결됨');
 
   el.querySelector('.freq').innerHTML = v.frequency == null ? '<span class="muted">— . — — —</span>'
     : `${Number(v.frequency).toFixed(3)}<small>MHz</small>`;
@@ -649,6 +661,14 @@ function renderCard(r){
   el.querySelector('.time').textContent = t == null ? '' : t < 60 ? `약 ${Math.round(t)}분` : `약 ${Math.floor(t/60)}시간 ${String(Math.round(t%60)).padStart(2,'0')}분`;
 
   const lk = v.lock;
+  const box = (sel, val, onTxt, offTxt, onCls, offCls) => {
+    const e = el.querySelector(sel);
+    e.className = 'st3 ' + sel.slice(1) + (val === true ? ' ' + onCls : val === false ? ' ' + offCls : '');
+    e.querySelector('b').textContent = val === true ? onTxt : val === false ? offTxt : '—';
+  };
+  box('.sMute', r.connected && v.link !== false ? v.mute : null, '🔇 뮤트', '🎤 켜짐', 'red', 'green');
+  box('.sTx', v.link === false ? null : v.txLock, '🔒 잠김', '🔓 풀림', 'red', 'green');
+  box('.sRx', lk, '🔒 잠김', '🔓 풀림', 'red', 'green');
   el.querySelector('.bLock').className = 'bLock' + (lk === true ? ' sel-lock' : '');
   el.querySelector('.bOpen').className = 'bOpen' + (lk === false ? ' sel-open' : '');
   el.classList.toggle('alert', b != null && b <= lowThresh);

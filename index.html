@@ -71,10 +71,10 @@ main{padding:14px 16px}
 .low .battfill{background:var(--danger)}.mid .battfill{background:var(--amber)}
 .low .pct{color:var(--danger)}
 
-.meters{display:grid;grid-template-columns:28px 1fr 52px;gap:6px 8px;align-items:center;font-size:12px}
-.meter{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+.meters{display:grid;grid-template-columns:28px 1fr 48px;gap:8px;align-items:center;font-size:14px}
+.meter{height:12px;background:var(--bg);border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ok) 70%,var(--amber) 85%,var(--danger));width:0;transition:width .15s}
-.meters .v{font-family:var(--mono);text-align:right;color:var(--muted)}
+.meters .v{font-family:var(--mono);text-align:right}
 
 .lockrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lockrow button{font-weight:700;font-size:15px;min-height:52px}
@@ -557,6 +557,14 @@ function addDemo(){
 }
 setInterval(() => {
   for (const r of receivers.values()){
+    if (!r.demo) continue;
+    r.v.rf = r.v.link ? 65 + Math.random() * 30 : 0;
+    r.v.af = r.v.link && !r.v.mute ? Math.max(5, Math.min(95, (r.v.af || 40) + (Math.random() - .5) * 35)) : 0;
+    renderMeters(r);
+  }
+}, 200);
+setInterval(() => {
+  for (const r of receivers.values()){
     if (!r.demo || Math.random() > .01 || r.v.battery <= 0) continue;
     r.v.battery--;
     r.v.batteryTime = r.v.battery * 5.4 * 60 / 100 | 0; // 데모용 가정값
@@ -584,6 +592,10 @@ function cardEl(r){
     <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
     <div class="freq"></div>
     <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
+    <div class="meters">
+      <b>RF</b><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
+      <b>AF</b><div class="meter"><i class="af"></i></div><span class="v afv"></span>
+    </div>
     <div class="lockrow"><button class="bLock">🔒 잠금</button><button class="bOpen">🔓 활성화</button></div>
 `;
   el.querySelector('.bLock').onclick = () => setLock(r, true);
@@ -606,8 +618,17 @@ function cardEl(r){
 }
 const displayName = r => customNames[r.id] || r.v.name || r.label;
 
+const lvl = x => x == null || isNaN(x) ? null : Math.max(0, Math.min(100, Math.round(x)));
+function renderMeters(r){
+  const el = cardEl(r), rf = lvl(r.v.rf), af = lvl(r.v.af);
+  el.querySelector('.rf').style.width = (rf ?? 0) + '%';
+  el.querySelector('.af').style.width = (af ?? 0) + '%';
+  el.querySelector('.rfv').textContent = rf == null ? '—' : rf + '%';
+  el.querySelector('.afv').textContent = af == null ? '—' : af + '%';
+}
 function renderCard(r){
   const el = cardEl(r), v = r.v;
+  renderMeters(r);
   el.classList.toggle('dim', !r.connected);
 
   if (el.querySelector('.name').contentEditable !== 'true') el.querySelector('.name').textContent = displayName(r);

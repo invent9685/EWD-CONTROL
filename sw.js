@@ -1,6 +1,6 @@
 // 오프라인 지원: 처음 한 번 인터넷으로 열면 필요한 파일을 모두 저장하고,
 // 그 다음부터는 저장본을 먼저 보여줌(캐시 우선). 인터넷이 있으면 뒤에서 조용히 새 버전으로 갱신.
-const CACHE = 'ewd-v18';
+const CACHE = 'ewd-v19';
 const FILES = ['./', 'index.html', 'ewd-offline.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

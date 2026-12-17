@@ -198,7 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted">앱 버전: 2026-12-17e (이름·주파수·뮤트 연동)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-17f (이름·주파수·뮤트 연동)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -397,6 +397,9 @@ const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequenc
 let profile = load(LS.profile, DEFAULT_PROFILE);
 // 예전 기본값을 쓰던 사람은 새로 찾은 기본값으로 바꿈 (직접 만든 프로파일은 그대로 둠)
 if (OLD_DEFAULT_NAMES.includes(profile.name)) profile = structuredClone(DEFAULT_PROFILE);
+// 직접 저장한 프로파일이라도, 비어 있는 항목은 새로 찾은 기본값으로 채움
+profile.fields = profile.fields || {};
+for (const [k, f] of Object.entries(DEFAULT_PROFILE.fields)) if (!profile.fields[k]) profile.fields[k] = structuredClone(f);
 let extraServices = load(LS.svc, []);
 let customNames = load(LS.names, {});
 let lowThresh = load(LS.low, 20);
@@ -521,7 +524,9 @@ function diagReport(){
     '젠하이저만 찾기: ' + onlyEwd() + ' / 자동 연결: ' + AUTO(),
     '저장된 수신기: ' + (known.map(k => `${k.name}${k.senn ? '(젠)' : ''}`).join(', ') || '없음'),
     '연결 상태: ' + ([...receivers.values()].filter(r => !r.demo).map(r => `${r.label}=${r.connected ? '연결' : '끊김'}, 특성 ${r.chars.size}개`).join(' | ') || '없음'),
-    '프로파일 항목: ' + Object.keys(profile.fields || {}).join(', '),
+    ($('#appVer')?.textContent || '앱 버전: ?'),
+    '프로파일: ' + profile.name + ' / 항목: ' + Object.keys(profile.fields || {}).join(', '),
+    ...[...receivers.values()].filter(r => !r.demo).map(r => `값 ${r.label}: ` + JSON.stringify(r.v) + ' / 특성: ' + [...r.chars.keys()].map(u => u.slice(0, 13)).join(' ')),
     '', '-- 기록 (최근 순) --', ...diagLines.slice(-80).reverse(),
   ].join('\n');
 }

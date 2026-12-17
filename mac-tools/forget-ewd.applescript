@@ -2,6 +2,7 @@
 -- 맥 시스템 설정 > Bluetooth에서 "연결 안 됨" 상태인 EWD 수신기를 모두 "기기 지우기" 합니다.
 -- (지금 연결돼 있는 수신기, 마우스·키보드·이어폰은 건드리지 않음)
 -- 만들기: osacompile -o "$HOME/Desktop/EW-D 연결 정리.app" forget-ewd.applescript
+-- 웹 앱 버튼(ewdfix://run)으로 열려면 Info.plist에 CFBundleURLTypes ewdfix 추가 후 codesign -f -s - , lsregister -f
 -- 처음 한 번: 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용 에서 'EW-D 연결 정리' 켜기
 
 property lastErr : ""
@@ -64,6 +65,10 @@ on logLine(t)
 		do shell script "echo " & quoted form of (t as text) & " >> /tmp/ewd-forget.log"
 	end try
 end logLine
+
+on open location u
+	run
+end open location
 
 on run
 	my logLine("start")

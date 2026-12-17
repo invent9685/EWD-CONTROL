@@ -88,6 +88,7 @@ main{padding:14px 16px}
 .freqhint{font-size:11px;color:var(--muted);margin-top:-6px}
 .pairhint{font-size:12.5px;line-height:1.45;background:rgba(255,170,0,.12);border:1px solid rgba(255,170,0,.45);border-radius:10px;padding:8px 10px}
 .pairhint b{color:var(--warn,#ffb020)}
+.pairhint .fixbtn{display:inline-block;margin:6px 6px 2px 0;padding:7px 12px;border-radius:9px;background:#ffb020;color:#111;font-weight:700;text-decoration:none}
 .chip.band{background:var(--amber);color:#1b1a17;border-color:var(--amber);font-weight:700}
 .chrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
 .chrow small{color:var(--muted);font-size:12px}
@@ -218,7 +219,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18i (연결 정리 안내)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18j (자동 정리 버튼)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -944,7 +945,7 @@ const IS_MAC = !IS_IOS && /Mac/.test(navigator.platform || navigator.userAgent);
 function pairHintHtml(r){
   const nm = esc(r.device?.name || r.label);
   const how = IS_MAC
-    ? `맥 바탕화면의 <b>'EW-D 연결 정리'</b>를 더블클릭 → 잠시 뒤 자동으로 다시 붙어요 (안 붙으면 위 <b>+ 수신기</b>로 ${nm} 선택)`
+    ? `<a class="btn fixbtn" href="ewdfix://run">🔧 자동 정리</a> 누르기 (또는 바탕화면 <b>'EW-D 연결 정리'</b> 더블클릭) → 잠시 뒤 앱이 알아서 다시 연결해요`
     : IS_IOS
     ? `설정 › Bluetooth › <b>${nm}</b> 옆 ⓘ › <b>이 기기 지우기</b> → 이 앱에서 다시 연결`
     : `블루투스 설정에서 <b>${nm}</b> 삭제(페어링 해제) → 이 앱에서 다시 연결`;

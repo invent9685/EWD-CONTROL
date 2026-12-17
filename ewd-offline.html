@@ -86,6 +86,10 @@ main{padding:14px 16px}
 .adj button:disabled{opacity:.4}
 .freq{cursor:pointer}.freq.edit{outline:2px solid var(--amber);border-radius:8px}
 .freqhint{font-size:11px;color:var(--muted);margin-top:-6px}
+.chrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.chrow small{color:var(--muted);font-size:12px}
+.chrow select{min-height:40px;font-size:15px;font-weight:700;width:100%}
+#chText{width:100%;font-family:var(--mono);font-size:14px}
 .states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .st3{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;background:var(--panel-2)}
 .st3 small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
@@ -201,11 +205,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
 
     <div class="panel">
+      <h2>채널 목록</h2>
+      <p class="small muted" style="margin-top:0">한 줄에 하나씩 <b>채널 이름</b>과 <b>주파수(MHz)</b>를 적으세요. 예: <code>CH1 929.800</code><br>카드의 <b>채널</b>에서 고르면 그 주파수로 바뀌어요.</p>
+      <textarea id="chText" rows="6" placeholder="CH1 929.800&#10;CH2 931.250"></textarea>
+      <div class="row" style="margin-top:8px"><button id="btnChSave" class="primary">채널 목록 저장</button><span id="chMsg" class="small muted"></span></div>
+    </div>
+    <div class="panel">
       <h2>화면</h2>
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18d (수신기 목록 중복 정리)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18e (채널 목록)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -367,7 +377,7 @@ const $ = s => document.querySelector(s);
 const PREVIEW = !!window.EWD_PREVIEW; // claude.ai 미리보기 링크(블루투스·오프라인 불가)
 let toastT;
 function say(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4500); }
-const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.prefix.v1', names: 'ewd.names.v1', low: 'ewd.low.v1', onlyEwd: 'ewd.onlyEwd.v1', known: 'ewd.known.v1', auto: 'ewd.auto.v1' };
+const LS = { channels: 'ewd.channels.v1', profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.prefix.v1', names: 'ewd.names.v1', low: 'ewd.low.v1', onlyEwd: 'ewd.onlyEwd.v1', known: 'ewd.known.v1', auto: 'ewd.auto.v1' };
 
 const STD_SERVICES = [
   '0000180f-0000-1000-8000-00805f9b34fb', // Battery Service (표준)
@@ -823,7 +833,43 @@ async function stepValue(r, field, dir){
   } catch(e){ say(`${label} 변경 실패: ${e.message}`); }
   r.busy = false; renderCard(r);
 }
-async function setFrequency(r, mhz){
+/* ---------------------------- 채널 목록 ---------------------------- */
+let channels = load(LS.channels, []); // [{name, mhz}]
+const sameMHz = (a, b) => a != null && b != null && Math.abs(a - b) < 0.0005;
+function chToText(){ return channels.map(c => `${c.name} ${c.mhz.toFixed(3)}`).join('\n'); }
+function parseChannels(t){
+  const out = [], bad = [];
+  t.split(/\r?\n/).forEach((line, i) => {
+    const l = line.trim(); if (!l) return;
+    const m = l.match(/^(.*?)[\s,:=\t]+(\d{3}(?:[.,]\d{1,3})?)\s*(?:mhz)?$/i);
+    if (!m){ bad.push(i + 1); return; }
+    out.push({ name: m[1].trim() || `CH${out.length + 1}`, mhz: parseFloat(m[2].replace(',', '.')) });
+  });
+  return { out, bad };
+}
+function renderChannel(r, el){
+  const sel = el.querySelector('.chSel'), row = el.querySelector('.chrow');
+  row.classList.toggle('hidden', !channels.length);
+  if (!channels.length) return;
+  const cur = channels.findIndex(c => sameMHz(c.mhz, r.v.frequency));
+  const used = mhz => [...receivers.values()].filter(o => o !== r && o.connected && sameMHz(o.v.frequency, mhz)).map(displayName);
+  const html = (cur < 0 ? `<option value="-1">${r.v.frequency == null ? '—' : '직접 입력한 주파수'}</option>` : '') +
+    channels.map((c, i) => { const u = used(c.mhz); return `<option value="${i}">${esc(c.name)} · ${c.mhz.toFixed(3)}${u.length ? ' (사용 중: ' + esc(u.join(', ')) + ')' : ''}</option>`; }).join('');
+  if (sel.dataset.html !== html){ sel.innerHTML = html; sel.dataset.html = html; }
+  sel.value = String(cur);
+  sel.disabled = !r.connected || r.v.frequency == null;
+}
+$('#chText').value = chToText();
+$('#btnChSave').onclick = () => {
+  const { out, bad } = parseChannels($('#chText').value);
+  if (bad.length){ $('#chMsg').textContent = `${bad.join(', ')}번째 줄을 못 읽었어요. "CH1 929.800"처럼 적어 주세요.`; return; }
+  channels = out; save(LS.channels, channels);
+  $('#chText').value = chToText();
+  $('#chMsg').textContent = `채널 ${channels.length}개 저장했어요.`;
+  receivers.forEach(r => renderCard(r));
+};
+
+async function setFrequency(r, mhz, chName){
   let hz = Math.round(mhz * 1e6);
   const b = r.band;
   if (b){
@@ -832,7 +878,8 @@ async function setFrequency(r, mhz){
     hz = b.start + k * b.step; // 간격에 맞춤
   }
   const show = (hz / 1e6).toFixed(3);
-  if (!confirm(`${displayName(r)} 주파수를 ${show} MHz로 바꿀까요?\n바꾸는 순간 소리가 잠깐 끊길 수 있어요.`)) return;
+  const clash = [...receivers.values()].filter(o => o !== r && o.connected && sameMHz(o.v.frequency, hz / 1e6)).map(displayName);
+  if (!confirm(`${displayName(r)} 주파수를 ${chName ? chName + ' (' + show + ' MHz)' : show + ' MHz'}로 바꿀까요?\n바꾸는 순간 소리가 잠깐 끊길 수 있어요.` + (clash.length ? `\n\n⚠ ${clash.join(', ')}이(가) 이미 이 주파수를 쓰고 있어요!` : ''))) return;
   if (r.demo){ r.v.frequency = hz / 1e6; renderCard(r); return; }
   const c = r.chars.get(FREQ_CHAR);
   if (!c){ say('이 수신기에서 주파수 칸을 찾지 못했어요.'); return; }
@@ -993,6 +1040,7 @@ function cardEl(r){
     <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
     <div class="freq" title="눌러서 주파수 바꾸기"></div>
     <div class="freqhint"></div>
+    <div class="chrow"><small>채널</small><select class="chSel"></select></div>
     <div class="batt"><div class="battbody"><div class="battfill"></div></div><span class="pct"></span><span class="time"></span></div>
     <div class="meters">
       <b>AF</b><div class="meter"><i class="af"></i></div><span class="v afv"></span>
@@ -1009,6 +1057,11 @@ function cardEl(r){
     </div>
     <div class="lockrow"><button class="bLock">🔒 뮤트락</button><button class="bOpen">🔓 뮤트락 해제</button></div>
 `;
+  el.querySelector('.chSel').onchange = e => {
+    const ch = channels[+e.target.value];
+    renderCard(r); // 바꾸기 전까지는 원래 표시로
+    if (ch) setFrequency(r, ch.mhz, ch.name);
+  };
   el.querySelector('.vGain .dn').onclick = () => stepValue(r, 'gain', -1);
   el.querySelector('.vGain .up').onclick = () => stepValue(r, 'gain', +1);
   el.querySelector('.vOut .dn').onclick = () => stepValue(r, 'afOut', -1);
@@ -1119,6 +1172,7 @@ function renderCard(r){
   box('.sRx', lk, '🔒 켜짐', '🔓 꺼짐', 'red', 'green');
   box('.sTx', r.connected ? (v.link == null ? null : !v.link) : null, '❌ 없음', '📶 연결', 'red', 'green');
   el.querySelector('.freqhint').textContent = r.band ? `${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
+  renderChannel(r, el);
   for (const [sel, k] of [['.vGain', 'gain'], ['.vOut', 'afOut']]){
     const lim = STEP[k], x = v[k];
     el.querySelector(sel + ' .dn').disabled = r.busy || x == null || x <= lim.min;

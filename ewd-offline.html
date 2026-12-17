@@ -198,7 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-17f (이름·주파수·뮤트 연동)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18a (연결 시작 신호·게인·AF OUT·잠금)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -379,19 +379,28 @@ const STD_SERVICES = [
 //  - 63332003-0002: 수신기 이름 (글자, 예 "ODEN-1")
 //  - 63332007-0006: 현재 주파수 (Hz, 4바이트 little-endian → 929800000 = 929.800 MHz)
 //  - 63332007-0003/0004/0005: 대역 시작 925.2 MHz / 간격 25 kHz / 484칸
-//  배터리·RF/AF 레벨·게인·AF OUT·잠금은 아직 못 찾음 (값이 0으로만 나옴: 공식 앱 승인 뒤에만 채워지는 것으로 보임)
+//  공식 앱(Smart Assist) 블루투스 기록으로 확인 (2026-12-17):
+//  - 63332007-0009 = 01 : 연결할 때마다 맨 처음 보내는 '연결 시작' 신호 → 수신기에 연결됨 표시
+//  - 63332003-0003 게인(dB), 63332003-0004 AF OUT(dB), 63332003-0006 수신기 잠금(1/0)
+//  - 이름(63332003-0002)을 쓴 뒤 63332003-0001에 원래 값(0a 00 00 00)을 다시 씀
+//  배터리·RF/AF 레벨은 공식 앱 기록에도 없었음
+const SESSION_CHAR = '63332007-0009-4960-a2e2-6bdd7fede649';
+const NAME_COMMIT_CHAR = '63332003-0001-4f26-b80e-1df3f4ace12b';
 const DEFAULT_PROFILE = {
-  name: 'EW-D EM 기본 (2026-12-17 확인)',
-  note: '이름·주파수·뮤트·송신기 연결만 확인됨. 배터리·레벨·게인·잠금은 아직 모름.',
+  name: 'EW-D EM 기본 (2026-12-17 공식 앱 기록 반영)',
+  note: '이름·주파수·뮤트·송신기 연결·게인·AF OUT·잠금 확인됨. 배터리·레벨은 아직 모름.',
   fields: {
     battery:   { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
     name:      { char: '63332003-0002-4f26-b80e-1df3f4ace12b', type: 'utf8', offset: 0 },
     frequency: { char: '63332007-0006-4960-a2e2-6bdd7fede649', type: 'u32le', offset: 0, scale: 0.000001, add: 0 },
     link:      { char: '63332003-0008-4f26-b80e-1df3f4ace12b', type: 'bit', offset: 0, bit: 2 },
     mute:      { char: '63332003-0008-4f26-b80e-1df3f4ace12b', type: 'bit', offset: 0, bit: 4 },
+    gain:      { char: '63332003-0003-4f26-b80e-1df3f4ace12b', type: 'i16le', offset: 0, scale: 1, add: 0 },
+    afOut:     { char: '63332003-0004-4f26-b80e-1df3f4ace12b', type: 'i16le', offset: 0, scale: 1, add: 0 },
+    lock:      { char: '63332003-0006-4f26-b80e-1df3f4ace12b', type: 'bit', offset: 0, bit: 0, write: { on: '01', off: '00' } },
   },
 };
-const OLD_DEFAULT_NAMES = ['기본(표준 배터리 서비스만)'];
+const OLD_DEFAULT_NAMES = ['기본(표준 배터리 서비스만)', 'EW-D EM 기본 (2026-12-17 확인)'];
 const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', gain:'게인', afOut:'AF OUT', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
 
 let profile = load(LS.profile, DEFAULT_PROFILE);
@@ -746,8 +755,17 @@ async function gattConnect(r, attempt = 1){
   }
   diag(`${r.label}: 서비스 ${svcs.length}개 (${svcs.map(x => x.uuid.slice(0, 8)).join(', ') || '없음'}), 특성 ${r.chars.size}개`);
   if (!svcs.length) diag(`${r.label}: 열 수 있는 서비스가 없어요 → 값이 "—"로 보여요. 진단 정보를 보내 주세요.`);
+  await sessionStart(r);
   await bindProfile(r);
   render();
+}
+
+/** 공식 앱처럼 '연결 시작' 신호를 보냄 → 수신기 화면에 연결됨 표시, 블루투스 유지 */
+async function sessionStart(r){
+  const c = r.chars.get(SESSION_CHAR);
+  if (!c) return;
+  try { await c.writeValueWithResponse(new Uint8Array([1])); diag(`${r.label}: 연결 시작 신호 보냄`); }
+  catch(e){ diag(`${r.label}: 연결 시작 신호 실패 (${e.name}: ${e.message})`); }
 }
 
 /** 연결이 끊기면 다시 붙을 때까지 재시도 (자동 연결이 꺼져 있으면 5번까지만) */
@@ -943,6 +961,9 @@ async function setReceiverName(r, n){
     try{
       if (c.properties.write) await c.writeValueWithResponse(bytes); else await c.writeValueWithoutResponse(bytes);
       diag(`${r.label}: 수신기 이름 쓰기 "${n}"`);
+      // 공식 앱처럼 이름 다음에 63332003-0001 값을 다시 써서 확정
+      const cm = r.chars.get(NAME_COMMIT_CHAR);
+      if (cm){ try { const v = await cm.readValue(); await cm.writeValueWithResponse(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))); } catch(e){ diag(`${r.label}: 이름 확정 실패 (${e.message})`); } }
       try { if (c.properties.read) r.v.name = decode(await c.readValue(), f); else r.v.name = n; } catch { r.v.name = n; }
       delete customNames[r.id]; save(LS.names, customNames);
       say(`수신기 이름을 "${r.v.name}"(으)로 바꿨어요.`);

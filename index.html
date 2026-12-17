@@ -197,7 +197,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted">앱 버전: 2026-12-17d (수신기 버튼 안 만지는 방식)</div>
+      <div class="row small muted">앱 버전: 2026-12-17e (이름·주파수·뮤트 연동)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -365,17 +365,37 @@ const STD_SERVICES = [
   '0000180a-0000-1000-8000-00805f9b34fb', // Device Information (표준)
   '00001800-0000-1000-8000-00805f9b34fb', // Generic Access (기기 이름 0x2A00)
   '0000fdce-0000-1000-8000-00805f9b34fb', // 0xFDCE: Bluetooth SIG가 SENNHEISER electronic에 부여한 회원 서비스 번호
+  // EW-D EM 수신기(펌웨어 2.0.0)를 직접 읽어서 찾은 젠하이저 전용 서비스 (2026-12-17)
+  '63332000-0000-482c-a712-af8716c1f4d2',
+  '63332001-0000-4367-a792-de28c4b501fa',
+  '63332002-0000-4740-ad97-d2c49d28caa7',
+  '63332003-0000-4f26-b80e-1df3f4ace12b', // 이름(-0002) 등 수신기 설정
+  '63332006-0000-4dbf-8382-e880a2fd17b5',
+  '63332007-0000-4960-a2e2-6bdd7fede649', // 주파수(-0006), 대역 정보
 ];
+// EW-D EM(펌웨어 2.0.0)을 직접 읽고, 마이크 켜기/끄기·뮤트를 바꿔 가며 확인한 칸 (2026-12-17)
+//  - 63332003-0008: 상태 비트. 0x04 송신기 연결됨, 0x10 소리 꺼짐(뮤트·송신기 꺼짐), 0x20 수신기 버튼 조작 중
+//  - 63332003-0002: 수신기 이름 (글자, 예 "ODEN-1")
+//  - 63332007-0006: 현재 주파수 (Hz, 4바이트 little-endian → 929800000 = 929.800 MHz)
+//  - 63332007-0003/0004/0005: 대역 시작 925.2 MHz / 간격 25 kHz / 484칸
+//  배터리·RF/AF 레벨·게인·AF OUT·잠금은 아직 못 찾음 (값이 0으로만 나옴: 공식 앱 승인 뒤에만 채워지는 것으로 보임)
 const DEFAULT_PROFILE = {
-  name: '기본(표준 배터리 서비스만)',
-  note: '탐색기에서 내 수신기의 특성을 찾아 항목을 지정하세요.',
+  name: 'EW-D EM 기본 (2026-12-17 확인)',
+  note: '이름·주파수·뮤트·송신기 연결만 확인됨. 배터리·레벨·게인·잠금은 아직 모름.',
   fields: {
-    battery: { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
+    battery:   { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
+    name:      { char: '63332003-0002-4f26-b80e-1df3f4ace12b', type: 'utf8', offset: 0 },
+    frequency: { char: '63332007-0006-4960-a2e2-6bdd7fede649', type: 'u32le', offset: 0, scale: 0.000001, add: 0 },
+    link:      { char: '63332003-0008-4f26-b80e-1df3f4ace12b', type: 'bit', offset: 0, bit: 2 },
+    mute:      { char: '63332003-0008-4f26-b80e-1df3f4ace12b', type: 'bit', offset: 0, bit: 4 },
   },
 };
+const OLD_DEFAULT_NAMES = ['기본(표준 배터리 서비스만)'];
 const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', gain:'게인', afOut:'AF OUT', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
 
 let profile = load(LS.profile, DEFAULT_PROFILE);
+// 예전 기본값을 쓰던 사람은 새로 찾은 기본값으로 바꿈 (직접 만든 프로파일은 그대로 둠)
+if (OLD_DEFAULT_NAMES.includes(profile.name)) profile = structuredClone(DEFAULT_PROFILE);
 let extraServices = load(LS.svc, []);
 let customNames = load(LS.names, {});
 let lowThresh = load(LS.low, 20);
@@ -774,10 +794,11 @@ async function bindProfile(r){
     if (!c) continue;
     const apply = dv => { r.v[field] = decode(dv, f); renderCard(r); };
     try { if (c.properties.read) apply(await c.readValue()); } catch {}
-    if ((c.properties.notify || c.properties.indicate) && !c._ewdBound){
-      c._ewdBound = true;
+    c._ewdFields = c._ewdFields || new Set();
+    if ((c.properties.notify || c.properties.indicate) && !c._ewdFields.has(field)){
+      c._ewdFields.add(field); // 한 특성에 여러 항목(뮤트·송신기 연결)이 있어도 각각 갱신
       c.addEventListener('characteristicvaluechanged', e => apply(e.target.value));
-      try { await c.startNotifications(); } catch {}
+      if (c._ewdFields.size === 1){ try { await c.startNotifications(); } catch {} }
     }
   }
 }

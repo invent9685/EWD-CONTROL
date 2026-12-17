@@ -157,6 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <p class="hint">수신기 전원을 켜고 가까이 두세요. Smart Assist 앱은 꺼 주세요.</p>
       <p id="autoMsg" class="hint hidden"></p>
       <div id="quickList"></div>
+      <p class="hint" style="margin-top:14px"><button id="btnPickAll" class="ghost" style="font-size:14px">목록에 수신기가 없나요? 모든 블루투스 기기에서 찾기</button></p>
     </div>
     <div id="grid" class="grid"></div>
     <div id="allBar" class="allbar hidden">
@@ -183,6 +184,21 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
     </div>
+
+    <details class="panel" id="diagPanel">
+      <summary>연결 진단 (연결이 잘 안 될 때)</summary>
+      <p class="small muted" style="margin-top:0">연결 과정이 단계별로 기록돼요. 잘 안 되면 <b>진단 정보 복사</b>를 눌러 보내 주세요.</p>
+      <div id="diagLog" class="log"></div>
+      <div class="row"><button id="btnDiagCopy" class="primary">진단 정보 복사</button><button id="btnDiagClear" class="ghost">기록 지우기</button></div>
+      <h2 style="margin-top:16px">수신기 정보 읽기 (값이 "—"로만 나올 때)</h2>
+      <ol class="help" style="margin-bottom:8px">
+        <li><b>① 기능 목록 읽기</b>: 수신기 안의 모든 값을 읽어요.</li>
+        <li><b>② 변화 기록 30초</b>: 누른 뒤 30초 동안 수신기에서 <b>잠금 켜고 끄기 · 뮤트 · 게인 · AF OUT · 주파수</b>를 하나씩 바꿔 보세요. 마이크에 말도 해 보세요.</li>
+        <li><b>결과 복사</b>를 눌러 대화창에 붙여넣어 보내 주세요.</li>
+      </ol>
+      <div class="row"><button id="btnDump">① 기능 목록 읽기</button><button id="btnRec">② 변화 기록 30초</button><button id="btnDumpCopy" class="primary">결과 복사</button></div>
+      <textarea id="dumpOut" rows="10" readonly placeholder="결과가 여기에 나와요"></textarea>
+    </details>
 
     <details class="panel">
       <summary>수신기가 안 보일 때</summary>
@@ -275,6 +291,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">곱하기 <input id="mapScale" value="1" style="width:90px"></label>
       <label class="f">더하기 <input id="mapAdd" value="0" style="width:90px"></label>
       <label class="f">비트 번호(bit일 때) <input id="mapBit" type="number" value="0" min="0" max="7" style="width:80px"></label>
+      <label class="f">이름 최대 글자(고정 길이면) <input id="mapMax" type="number" value="0" min="0" style="width:80px"></label>
     </div>
     <div class="row" id="mapWriteRow">
       <label class="f">잠금 켤 때 보낼 값(hex) <input id="mapWriteOn" placeholder="01" class="mono" style="width:120px"></label>
@@ -306,6 +323,7 @@ const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.pre
 const STD_SERVICES = [
   '0000180f-0000-1000-8000-00805f9b34fb', // Battery Service (표준)
   '0000180a-0000-1000-8000-00805f9b34fb', // Device Information (표준)
+  '00001800-0000-1000-8000-00805f9b34fb', // Generic Access (기기 이름 0x2A00)
   '0000fdce-0000-1000-8000-00805f9b34fb', // 0xFDCE: Bluetooth SIG가 SENNHEISER electronic에 부여한 회원 서비스 번호
 ];
 const DEFAULT_PROFILE = {
@@ -394,28 +412,136 @@ function sennFilters(withMaker){
 }
 
 /** 브라우저 기기 선택 창으로 스캔 → 고른 기기 연결 */
-async function pickDevice(exactName){
+async function pickDevice(exactName, forceAll){
   if (bleBlocked()) return;
   const ask = filters => navigator.bluetooth.requestDevice(filters
     ? { filters, optionalServices: allServices(), ...(filters.some(f => f.manufacturerData) ? { optionalManufacturerData: [SENN_COMPANY] } : {}) }
     : { acceptAllDevices: true, optionalServices: allServices() });
   let device;
   try {
-    if (exactName) device = await ask([{ name: exactName }]);
-    else if (!onlyEwd()) device = await ask(null);
+    if (exactName){ diag(`찾기 창 열기: "${exactName}"만`); device = await ask([{ name: exactName }]); }
+    else if (forceAll || !onlyEwd()){ diag('찾기 창 열기: 모든 기기'); device = await ask(null); }
     else {
       // 제조사 번호로 거르기를 지원하지 않는 브라우저면 서비스 번호·이름으로만
+      diag('찾기 창 열기: 젠하이저 기기만 (제조사 0x0494 · 서비스 0xFDCE · 이름 EW-D)');
       try { device = await ask(sennFilters(true)); }
-      catch(e){ if (e.name !== 'TypeError' && e.name !== 'NotSupportedError') throw e; device = await ask(sennFilters(false)); }
+      catch(e){
+        if (e.name !== 'TypeError' && e.name !== 'NotSupportedError') throw e;
+        diag('제조사 번호 거르기 미지원 → 서비스 번호·이름으로만 다시 찾기');
+        device = await ask(sennFilters(false));
+      }
     }
   } catch(e){
-    if (e.name === 'NotFoundError') return; // 사용자가 창을 닫음
-    say('스캔을 열지 못했어요: ' + e.message); return;
+    if (e.name === 'NotFoundError'){ diag('찾기 창 닫힘 (기기를 고르지 않음 / 목록이 비어 있었을 수 있음)'); return; }
+    diag(`찾기 창 오류: ${e.name} ${e.message}`);
+    say('찾기 창을 열지 못했어요: ' + explain(e)); return;
   }
-  device._senn = onlyEwd() && !exactName; // 젠하이저 필터로 찾은 기기
+  diag(`선택한 기기: "${device.name || '이름 없음'}"`);
+  device._senn = !exactName; // 사용자가 직접 고른 기기는 자동 연결·빠른 연결 목록에 포함 // 젠하이저 필터로 찾은 기기
   await connectDevice(device);
 }
 const connectNew = () => pickDevice();
+
+/* ---------- 연결 진단 기록 ---------- */
+let diagLines = load('ewd.diag.v1', []);
+function diag(msg){
+  const t = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  diagLines.push(`[${t}] ${msg}`); if (diagLines.length > 150) diagLines = diagLines.slice(-150);
+  try { save('ewd.diag.v1', diagLines); } catch {}
+  const el = $('#diagLog'); if (el) el.textContent = diagLines.slice(-40).reverse().join('\n');
+}
+function diagReport(){
+  const bt = navigator.bluetooth;
+  return [
+    '== EW-D 모니터 진단 ==',
+    '시각: ' + new Date().toLocaleString('ko-KR'),
+    '브라우저: ' + navigator.userAgent,
+    '블루투스: ' + (bt ? '있음' : '없음') + ' / getDevices: ' + (!!bt?.getDevices) + ' / 실시간스캔: ' + (!!bt?.requestLEScan),
+    '젠하이저만 찾기: ' + onlyEwd() + ' / 자동 연결: ' + AUTO(),
+    '저장된 수신기: ' + (known.map(k => `${k.name}${k.senn ? '(젠)' : ''}`).join(', ') || '없음'),
+    '연결 상태: ' + ([...receivers.values()].filter(r => !r.demo).map(r => `${r.label}=${r.connected ? '연결' : '끊김'}, 특성 ${r.chars.size}개`).join(' | ') || '없음'),
+    '프로파일 항목: ' + Object.keys(profile.fields || {}).join(', '),
+    '', '-- 기록 (최근 순) --', ...diagLines.slice(-80).reverse(),
+  ].join('\n');
+}
+/** 오류를 알아듣기 쉬운 말로 */
+function explain(e){
+  const m = (e?.message || '') + ' ' + (e?.name || '');
+  if (/시간 초과|timeout/i.test(m)) return '수신기가 응답하지 않아요. 수신기 전원과 거리(가까이)를 확인해 주세요.';
+  if (/NetworkError|GATT|connect|disconnected|Connection/i.test(m)) return '연결이 거절됐어요. 다른 폰·태블릿의 Smart Assist가 이 수신기에 연결돼 있으면 그 앱을 완전히 꺼 주세요. 수신기를 껐다 켜도 도움이 돼요.';
+  if (/SecurityError|gesture|permission/i.test(m)) return '권한 문제예요. 버튼을 직접 눌러서 다시 시도해 주세요.';
+  if (/NotSupported|TypeError/i.test(m)) return '이 브라우저가 지원하지 않는 방식이에요. 아이패드는 Bluefy, 컴퓨터·안드로이드는 크롬으로 열어 주세요.';
+  return '수신기 전원·거리를 확인하고, Smart Assist가 연결돼 있으면 꺼 주세요.';
+}
+
+/* ---------- 수신기 정보 읽기 / 변화 기록 ---------- */
+const realConnected = () => [...receivers.values()].filter(r => !r.demo && r.connected);
+const asc = dv => new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).replace(/[^\x20-\x7e가-힣]/g, '.');
+function outAdd(t){ const o = $('#dumpOut'); o.value += (o.value ? '\n' : '') + t; o.scrollTop = o.scrollHeight; }
+async function dumpAll(){
+  const rs = realConnected();
+  if (!rs.length){ say('먼저 수신기를 연결해 주세요.'); return; }
+  $('#dumpOut').value = '';
+  for (const r of rs){
+    outAdd(`== ${r.label} 기능 목록 (${new Date().toLocaleString('ko-KR')}) ==`);
+    let svcs = [];
+    try { svcs = await r.server.getPrimaryServices(); } catch(e){ outAdd('서비스 목록 실패: ' + e.message); }
+    if (!svcs.length) outAdd('열 수 있는 서비스가 없어요.');
+    for (const svc of svcs){
+      outAdd(`서비스 ${svc.uuid}`);
+      let chars = []; try { chars = await svc.getCharacteristics(); } catch(e){ outAdd('  특성 목록 실패: ' + e.message); }
+      for (const c of chars){
+        r.chars.set(c.uuid, c);
+        const pr = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => c.properties[k]).join(',');
+        let desc = '';
+        try { for (const d of await c.getDescriptors()) if (d.uuid.startsWith('00002901')) desc = new TextDecoder().decode(await d.readValue()); } catch {}
+        let val = '';
+        if (c.properties.read){ try { const dv = await c.readValue(); val = `${toHex(dv)}  "${asc(dv)}"`; lastVals.set(c.uuid, toHex(dv)); } catch(e){ val = '(읽기 실패 ' + e.name + ')'; } }
+        const looksText = val && /"[^"]*[A-Za-z가-힣]{2,}[^"]*"$/.test(val);
+        outAdd(`  특성 ${c.uuid} [${pr}]${desc ? ` 설명:"${desc}"` : ''}${val ? ' = ' + val : ''}${looksText ? '   ← 글자(이름 후보)' : ''}`);
+      }
+    }
+  }
+  outAdd('== 끝 ==');
+  say('기능 목록을 읽었어요. "결과 복사"로 보내 주세요.');
+}
+let recording = false;
+async function recordChanges(){
+  const rs = realConnected();
+  if (!rs.length){ say('먼저 수신기를 연결해 주세요.'); return; }
+  if (recording) return;
+  recording = true;
+  const btn = $('#btnRec'); const t0 = Date.now(); const last = new Map(); const handlers = [];
+  outAdd(`== 변화 기록 시작 (${new Date().toLocaleTimeString('ko-KR')}) : 지금 수신기 설정을 하나씩 바꿔 보세요 ==`);
+  const note = (r, c, dv, how) => {
+    const hex = toHex(dv), key = r.id + c.uuid, prev = last.get(key);
+    if (prev === hex) return;
+    last.set(key, hex);
+    if (prev != null) outAdd(`${((Date.now() - t0) / 1000).toFixed(1)}초 ${r.label} ${c.uuid.slice(0, 8)} (${how}) ${prev} → ${hex}  "${asc(dv)}"`);
+  };
+  for (const r of rs) for (const c of r.chars.values()){
+    if (c.properties.notify || c.properties.indicate){
+      const h = e => note(r, c, e.target.value, '알림');
+      c.addEventListener('characteristicvaluechanged', h); handlers.push([c, h]);
+      try { await c.startNotifications(); } catch {}
+    }
+  }
+  // 처음 값
+  for (const r of rs) for (const c of r.chars.values()) if (c.properties.read){ try { const dv = await c.readValue(); last.set(r.id + c.uuid, toHex(dv)); } catch {} }
+  while (Date.now() - t0 < 30000){
+    btn.textContent = `기록 중… ${30 - ((Date.now() - t0) / 1000 | 0)}초`;
+    for (const r of rs) for (const c of r.chars.values()){
+      if (!c.properties.read || c.properties.notify) continue;
+      try { note(r, c, await c.readValue(), '읽기'); } catch {}
+    }
+    await sleep(700);
+  }
+  for (const [c, h] of handlers) c.removeEventListener('characteristicvaluechanged', h);
+  btn.textContent = '② 변화 기록 30초';
+  outAdd('== 변화 기록 끝 ==');
+  recording = false;
+  say('기록이 끝났어요. "결과 복사"로 보내 주세요.');
+}
 
 const AUTO = () => load(LS.auto, true);
 const sleep = ms => new Promise(res => setTimeout(res, ms));
@@ -433,13 +559,19 @@ async function connectDevice(device, quiet){
   if (!r._dcBound){
     r._dcBound = true;
     device.addEventListener('gattserverdisconnected', () => {
+      if (r.connected) diag(`${r.label}: 연결 끊김${r.userClosed ? ' (직접 끊음)' : ' → 다시 연결 시도'}`);
       r.connected = false; render(); renderKnown();
       if (!r.userClosed && r.ever) tryReconnect(r);
     });
   }
   r.connecting = true; r.userClosed = false; renderKnown();
   try{
-    await withTimeout(gattConnect(r), 12000);
+    let lastErr;
+    for (let i = 1; i <= 3; i++){
+      try { await gattConnect(r, i); lastErr = null; break; }
+      catch(e){ lastErr = e; diag(`${r.label}: ${i}번째 연결 실패 - ${e.name || ''} ${e.message}`); try { device.gatt.disconnect(); } catch {} if (i < 3) await sleep(1200 * i); }
+    }
+    if (lastErr) throw lastErr;
     r.ever = true;
     remember(device);
     if (!quiet) say(`${displayName(r)} 연결됨`);
@@ -449,7 +581,7 @@ async function connectDevice(device, quiet){
     r.connected = false;
     try { device.gatt.disconnect(); } catch {}
     if (!r.ever) receivers.delete(r.id);
-    if (!quiet) say(`연결 실패: ${e.message}\n수신기 전원·거리를 확인하고, Smart Assist가 연결돼 있으면 끊어 주세요.`);
+    if (!quiet) say(`연결이 안 됐어요.\n${explain(e)}`);
   }finally{
     r.connecting = false; render(); renderKnown(); refreshExDevices();
   }
@@ -521,16 +653,24 @@ $('#knownList').addEventListener('click', async e => {
   if (b.dataset.a === 're') reconnectKnown(id);
 });
 
-async function gattConnect(r){
-  r.server = await r.device.gatt.connect();
+async function gattConnect(r, attempt = 1){
+  diag(`${r.label}: 연결 시도${attempt > 1 ? ` (${attempt}번째)` : ''}…`);
+  r.server = await withTimeout(r.device.gatt.connect(), 15000);   // 시간 제한은 '연결'에만
   r.connected = true;
+  diag(`${r.label}: 블루투스 연결됨 → 기능 목록 읽는 중`);
   r.chars.clear();
-  // 열 수 있는 모든 서비스·특성을 모아 둔다
-  for (const uuid of allServices()){
-    let svc; try { svc = await r.server.getPrimaryService(uuid); } catch { continue; }
-    let chars = []; try { chars = await svc.getCharacteristics(); } catch {}
+  // 열 수 있는 서비스·특성을 모아 둔다 (느려도 연결은 유지)
+  let svcs = [];
+  try { svcs = await withTimeout(r.server.getPrimaryServices(), 20000); }
+  catch {
+    for (const uuid of allServices()){ try { svcs.push(await r.server.getPrimaryService(uuid)); } catch {} }
+  }
+  for (const svc of svcs){
+    let chars = []; try { chars = await withTimeout(svc.getCharacteristics(), 10000); } catch {}
     for (const c of chars) r.chars.set(c.uuid, c);
   }
+  diag(`${r.label}: 서비스 ${svcs.length}개 (${svcs.map(x => x.uuid.slice(0, 8)).join(', ') || '없음'}), 특성 ${r.chars.size}개`);
+  if (!svcs.length) diag(`${r.label}: 열 수 있는 서비스가 없어요 → 값이 "—"로 보여요. 진단 정보를 보내 주세요.`);
   await bindProfile(r);
   render();
 }
@@ -544,7 +684,7 @@ async function tryReconnect(r){
     await sleep(Math.min(15000, 1500 * 2 ** Math.min(n, 4)));
     n++;
     if (!receivers.has(r.id) || r.connected || r.userClosed) break;
-    try { await withTimeout(gattConnect(r), 12000); log(`${r.label}: 다시 연결됨 (${n}번째 시도)`); say(`${displayName(r)} 다시 연결됨`); }
+    try { await gattConnect(r); log(`${r.label}: 다시 연결됨 (${n}번째 시도)`); say(`${displayName(r)} 다시 연결됨`); }
     catch { try { r.device.gatt.disconnect(); } catch {} }
   }
   r.retrying = false;
@@ -564,6 +704,7 @@ async function autoConnectAll(announce){
       .filter(d => d && !receivers.get(d.id)?.connected && !receivers.get(d.id)?.connecting && !receivers.get(d.id)?.retrying);
     if (!targets.length) return;
     if (announce) setAutoMsg(`저장된 수신기 ${targets.length}대에 자동 연결 중…`);
+    diag(`자동 연결 시도: ${targets.map(d => d.name || '이름 없음').join(', ')}`);
     let ok = 0;
     for (const d of targets){ await connectDevice(d, true); if (receivers.get(d.id)?.connected) ok++; }
     if (ok) say(`${ok}대 자동 연결됨`);
@@ -701,7 +842,8 @@ function cardEl(r){
     getSelection().selectAllChildren(nm);
     const done = () => {
       nm.contentEditable = 'false'; nm.onblur = nm.onkeydown = null;
-      customNames[r.id] = nm.textContent.trim(); save(LS.names, customNames); renderCard(r);
+      const n = nm.textContent.trim();
+      if (n && n !== displayName(r)) setReceiverName(r, n); else renderCard(r);
     };
     nm.onblur = done;
     nm.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); nm.blur(); } };
@@ -709,7 +851,30 @@ function cardEl(r){
   $('#grid').appendChild(el);
   return el;
 }
-const displayName = r => customNames[r.id] || r.v.name || r.label;
+// 이름 우선순위: 수신기에 저장된 이름 → 이 기기에서 붙인 이름 → 블루투스 이름
+const displayName = r => (r.v.name && String(r.v.name).trim()) || customNames[r.id] || r.label;
+
+/** 이름 바꾸기: 수신기 이름 칸을 알면 수신기에 쓰고(기본 앱과 연동), 모르면 이 기기에만 저장 */
+async function setReceiverName(r, n){
+  const f = profile.fields?.name, c = f && r.chars?.get(normUuid(f.char));
+  if (!r.demo && c && (c.properties.write || c.properties.writeWithoutResponse)){
+    let bytes = new TextEncoder().encode(n);
+    const max = +f.maxLen || 0;
+    if (max){ const b = new Uint8Array(max); b.set(bytes.slice(0, max)); bytes = b; } // 고정 길이면 남는 칸은 0
+    try{
+      if (c.properties.write) await c.writeValueWithResponse(bytes); else await c.writeValueWithoutResponse(bytes);
+      diag(`${r.label}: 수신기 이름 쓰기 "${n}"`);
+      try { if (c.properties.read) r.v.name = decode(await c.readValue(), f); else r.v.name = n; } catch { r.v.name = n; }
+      delete customNames[r.id]; save(LS.names, customNames);
+      say(`수신기 이름을 "${r.v.name}"(으)로 바꿨어요.`);
+    }catch(e){ say('수신기에 이름을 쓰지 못했어요: ' + e.message); }
+  } else {
+    customNames[r.id] = n; save(LS.names, customNames);
+    if (r.demo) r.v.name = null;
+    else say('수신기 이름 칸을 아직 못 찾아서, 이 기기에만 저장했어요.\n⚙ 설정 → 연결 진단 → ① 기능 목록 읽기 결과를 보내 주시면 연동해 드릴게요.');
+  }
+  renderCard(r); renderKnown();
+}
 
 const lvl = x => x == null || isNaN(x) ? null : Math.max(0, Math.min(100, Math.round(x)));
 function renderMeters(r){
@@ -883,6 +1048,7 @@ function mapFromForm(){
   const f = { service: mapCtx.service, char: mapCtx.uuid, type: $('#mapType').value, offset: +$('#mapOffset').value || 0,
     scale: parseFloat($('#mapScale').value) || 1, add: parseFloat($('#mapAdd').value) || 0 };
   if (f.type === 'bit') f.bit = +$('#mapBit').value || 0;
+  if ($('#mapField').value === 'name' && +$('#mapMax').value) f.maxLen = +$('#mapMax').value;
   if ($('#mapField').value === 'lock' && ($('#mapWriteOn').value || $('#mapWriteOff').value)) f.write = { on: $('#mapWriteOn').value.trim(), off: $('#mapWriteOff').value.trim() };
   return f;
 }
@@ -894,6 +1060,7 @@ function updMapPreview(){
   $('#mapPreview').textContent = `${hex} → ${JSON.stringify(decode(dv, mapFromForm()))}`;
 }
 ['#mapField','#mapType','#mapOffset','#mapScale','#mapAdd','#mapBit'].forEach(s => $(s).addEventListener('input', updMapPreview));
+$('#mapField').addEventListener('change', () => { if ($('#mapField').value === 'name'){ $('#mapType').value = 'utf8'; updMapPreview(); } });
 $('#mapDlg').addEventListener('close', async () => {
   if ($('#mapDlg').returnValue !== 'ok' || !mapCtx) return;
   const field = $('#mapField').value;
@@ -967,6 +1134,21 @@ $('#lowThresh').value = String(lowThresh);
 $('#lowThresh').onchange = e => { lowThresh = +e.target.value; save(LS.low, lowThresh); receivers.forEach(r => renderCard(r)); };
 
 $('#btnPick').onclick = () => pickDevice();
+$('#btnPickAll').onclick = () => pickDevice(undefined, true);
+$('#btnDump').onclick = dumpAll;
+$('#btnRec').onclick = recordChanges;
+$('#btnDumpCopy').onclick = async () => {
+  const t = $('#dumpOut').value + '\n\n' + diagReport();
+  try { await navigator.clipboard.writeText(t); say('복사했어요. 대화창에 붙여넣어 보내 주세요.'); }
+  catch { $('#dumpOut').select(); say('글자가 선택됐어요. 복사(Ctrl+C / ⌘C)해서 보내 주세요.'); }
+};
+$('#btnDiagCopy').onclick = async () => {
+  const t = diagReport();
+  try { await navigator.clipboard.writeText(t); say('진단 정보를 복사했어요. 대화창에 붙여넣어 보내 주세요.'); }
+  catch { prompt('아래 내용을 복사해 주세요', t); }
+};
+$('#btnDiagClear').onclick = () => { diagLines = []; save('ewd.diag.v1', diagLines); $('#diagLog').textContent = ''; };
+$('#diagLog').textContent = diagLines.slice(-40).reverse().join('\n');
 $('#onlyEwd').checked = onlyEwd();
 $('#onlyEwd').onchange = e => { save(LS.onlyEwd, e.target.checked); renderKnown(); };
 $('#autoConn').checked = load(LS.auto, true);

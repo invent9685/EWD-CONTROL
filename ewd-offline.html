@@ -206,7 +206,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
     <div class="panel">
       <h2>채널 목록</h2>
-      <p class="small muted" style="margin-top:0">한 줄에 하나씩 <b>채널 이름</b>과 <b>주파수(MHz)</b>를 적으세요. 예: <code>1 925.600</code><br>여러 대역을 섞어 적어도 돼요. 각 수신기에는 <b>그 수신기 대역 안의 채널만</b> 보여요.</p>
+      <p class="small muted" style="margin-top:0"><b>젠하이저 공식 채널표</b>는 이미 들어 있어요. 수신기 대역(예: V3-4)에 맞는 표가 카드의 <b>채널</b>에 자동으로 떠요.<br>따로 쓰는 주파수가 있으면 여기에 한 줄에 하나씩 <b>이름</b>과 <b>주파수(MHz)</b>를 적으세요. 예: <code>보컬 929.825</code></p>
       <textarea id="chText" rows="6" placeholder="CH1 929.800&#10;CH2 931.250"></textarea>
       <div class="row" style="margin-top:8px"><button id="btnChSave" class="primary">채널 목록 저장</button><span id="chMsg" class="small muted"></span></div>
     </div>
@@ -215,7 +215,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18f (대역별 채널)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18g (젠하이저 공식 채널표)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -835,6 +835,29 @@ async function stepValue(r, field, dir){
   r.busy = false; renderCard(r);
 }
 /* ---------------------------- 채널 목록 ---------------------------- */
+// 젠하이저 공식 EW-D 대역별 주파수표(sennheiser.com 'EW-D Frequency range' PDF, 2021·2024판)에서 옮김. 채널 번호 = 순서 + 1
+// R1-6, S4-7 표는 2026-12 현재 홈페이지에서 내려받을 수 없어 빠져 있음
+const FACTORY_CH = {
+  'Q1-6': [470.2,470.8,471.4,472,472.6,473.2,473.8,474.4,475,475.6,476.2,476.8,477.4,478,478.6,479.2,479.8,480.4,481,481.6,482.2,482.8,483.4,484,484.6,485.2,485.8,486.4,487,487.6,488.2,488.8,489.4,490,490.6,491.2,491.8,492.4,493,493.6,494.2,494.8,495.4,496,496.6,497.2,497.8,498.4,499,499.6,500.2,500.8,501.4,502,502.6,503.2,503.8,504.4,505,505.6,506.2,506.8,507.4,508,508.6,509.2,509.8,510.4,511,511.6,512.2,512.8,513.4,514,514.6,515.2,515.8,516.4,517,517.6,518.2,518.8,519.4,520,520.6,521.2,521.8,522.4,523,523.6,524.2,524.8,525.4,526],
+  'S1-7': [606.4,607,607.6,608.2,608.8,609.4,610,610.6,611.2,611.8,612.4,613,613.6,614.2,614.8,615.4,616,616.6,617.2,617.8,618.4,619,619.6,620.2,620.8,621.4,622,622.6,623.2,623.8,624.4,625,625.6,626.2,626.8,627.4,628,628.6,629.2,629.8,630.4,631,631.6,632.2,632.8,633.4,634,634.6,635.2,635.8,636.4,637,637.6,638.2,638.8,639.4,640,640.6,641.2,641.8,642.4,643,643.6,644.2,644.8,645.4,646,646.6,647.2,647.8,648.4,649,649.6,650.2,650.8,651.4,652,652.6,653.2,653.8,654.4,655,655.6,656.2,656.8,657.4,658,658.6,659.2,659.8,660.4,661,661.6],
+  'S7-10': [662.2,662.8,663.4,664,664.6,665.2,665.8,666.4,667,667.6,668.2,668.8,669.4,670,670.6,671.2,671.8,672.4,673,673.6,674.2,674.8,675.4,676,676.6,677.2,677.8,678.4,679,679.6,680.2,680.8,681.4,682,682.6,683.2,683.8,684.4,685,685.6,686.2,686.8,687.4,688,688.6,689.2,689.8,690.4,691,691.6,692.2,692.8,693.4],
+  'T1/7': [694.6,695.2,695.8,696.4,697,697.6,698.2,698.8,699.4,700,700.6,701.2,701.8,702.4,748.6,749.2,749.8,750.4,751,751.6,752.2,752.8,753.4,754,754.6,755.2,755.8,756.4,757,757.6],
+  'T12': [806.125,806.75,807.375,808,808.625,809.25],
+  'T13-14': [819.4,820,820.6,821.2,821.8,822.4,823],
+  'U1/5': [823.6,824.2,824.8,825.4,826,826.6,827.2,827.8,828.4,829,829.6,830.2,830.8,831.4,863.2,863.8,864.4],
+  'V3-4': [925.6,926.2,926.8,927.4,928,928.6,929.2,929.8,930.4,931,931.6,932.2,932.8,933.4,934,934.6,935.2,935.8,936.4,937],
+  'Y1-3': [1785.4,1786,1786.6,1787.2,1787.8,1788.4,1789,1789.6,1790.2,1790.8,1791.4,1792,1792.6,1793.2,1793.8,1794.4,1795,1795.6,1796.2,1796.8,1797.4,1798,1798.6,1799.2,1799.8]
+};
+const normBand = x => String(x || '').toUpperCase().replace(/\s+/g, '');
+/** 이 수신기에 맞는 공식 채널표: 대역 이름이 같으면 그것, 아니면 모든 채널이 대역 범위 안에 드는 표 하나 */
+function factoryFor(r){
+  const b = r.band; if (!b) return null;
+  const byName = Object.keys(FACTORY_CH).find(k => normBand(k) === normBand(b.name));
+  if (byName) return { name: byName, list: FACTORY_CH[byName] };
+  const end = b.start + b.step * (b.count - 1);
+  const fit = Object.keys(FACTORY_CH).filter(k => FACTORY_CH[k].every(m => Math.round(m * 1e6) >= b.start && Math.round(m * 1e6) <= end));
+  return fit.length === 1 ? { name: fit[0], list: FACTORY_CH[fit[0]] } : null;
+}
 let channels = load(LS.channels, []); // [{name, mhz}]
 const sameMHz = (a, b) => a != null && b != null && Math.abs(a - b) < 0.0005;
 function chToText(){ return channels.map(c => `${c.name} ${c.mhz.toFixed(3)}`).join('\n'); }
@@ -851,15 +874,21 @@ function parseChannels(t){
 function renderChannel(r, el){
   const sel = el.querySelector('.chSel'), row = el.querySelector('.chrow');
   const b = r.band, inBand = c => !b || (Math.round(c.mhz * 1e6) >= b.start && Math.round(c.mhz * 1e6) <= b.start + b.step * (b.count - 1));
-  const mine = channels.map((c, i) => ({ ...c, i })).filter(inBand);
-  row.classList.toggle('hidden', !mine.length);
-  if (!mine.length) return;
-  const cur = channels.findIndex(c => sameMHz(c.mhz, r.v.frequency));
+  const mine = channels.map((c, i) => ({ ...c, key: 'u' + i })).filter(inBand);
+  const fac = factoryFor(r);
+  const facList = fac ? fac.list.map((m, i) => ({ name: String(i + 1), mhz: m, key: 'f' + i })) : [];
+  row.classList.toggle('hidden', !mine.length && !facList.length);
+  if (!mine.length && !facList.length) return;
+  const all = [...mine, ...facList];
+  const cur = mine.find(c => sameMHz(c.mhz, r.v.frequency)) || facList.find(c => sameMHz(c.mhz, r.v.frequency));
   const used = mhz => [...receivers.values()].filter(o => o !== r && o.connected && sameMHz(o.v.frequency, mhz)).map(displayName);
-  const html = (cur < 0 ? `<option value="-1">${r.v.frequency == null ? '—' : '직접 입력한 주파수'}</option>` : '') +
-    mine.map(c => { const i = c.i, u = used(c.mhz); return `<option value="${i}">${esc(c.name)} · ${c.mhz.toFixed(3)}${u.length ? ' (사용 중: ' + esc(u.join(', ')) + ')' : ''}</option>`; }).join('');
+  const opt = c => { const u = used(c.mhz); return `<option value="${c.key}">${esc(c.name)} · ${c.mhz.toFixed(3)}${u.length ? ' (사용 중: ' + esc(u.join(', ')) + ')' : ''}</option>`; };
+  const html = (cur ? '' : `<option value="">${r.v.frequency == null ? '—' : '직접 입력한 주파수'}</option>`) +
+    (mine.length ? `<optgroup label="내 채널">${mine.map(opt).join('')}</optgroup>` : '') +
+    (facList.length ? `<optgroup label="젠하이저 채널표 (${esc(fac.name)})">${facList.map(opt).join('')}</optgroup>` : '');
   if (sel.dataset.html !== html){ sel.innerHTML = html; sel.dataset.html = html; }
-  sel.value = String(cur);
+  sel._all = all;
+  sel.value = cur ? cur.key : '';
   sel.disabled = !r.connected || r.v.frequency == null;
 }
 $('#chText').value = chToText();
@@ -1061,9 +1090,9 @@ function cardEl(r){
     <div class="lockrow"><button class="bLock">🔒 뮤트락</button><button class="bOpen">🔓 뮤트락 해제</button></div>
 `;
   el.querySelector('.chSel').onchange = e => {
-    const ch = channels[+e.target.value];
+    const ch = (e.target._all || []).find(c => c.key === e.target.value);
     renderCard(r); // 바꾸기 전까지는 원래 표시로
-    if (ch) setFrequency(r, ch.mhz, ch.name);
+    if (ch) setFrequency(r, ch.mhz, (ch.key[0] === 'f' ? '채널 ' : '') + ch.name);
   };
   el.querySelector('.vGain .dn').onclick = () => stepValue(r, 'gain', -1);
   el.querySelector('.vGain .up').onclick = () => stepValue(r, 'gain', +1);

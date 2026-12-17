@@ -197,7 +197,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted">앱 버전: 2026-12-17c (3단계 안내)</div>
+      <div class="row small muted">앱 버전: 2026-12-17d (수신기 버튼 안 만지는 방식)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -211,19 +211,18 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
         <div class="step" id="st1"><div class="num">1</div><div>
           <b>기능 목록 읽기</b>
-          <p>버튼을 누르고 <b>5초쯤</b> 기다리세요. 수신기 안의 값을 모두 읽어요. 연결된 수신기 전부를 한 번에 읽어요.</p>
+          <p>연결되면 <b>수신기 버튼은 만지지 말고</b> 바로 누르세요. <b>5초쯤</b> 걸려요. 연결된 수신기 전부를 한 번에 읽어요.</p>
+          <p class="small muted">수신기 버튼을 누르면 블루투스가 꺼질 수 있어요. 꺼지면 다시 연결하고 ①부터 다시 하면 돼요. 컴퓨터에 <b>페어링(연결 허용) 창</b>이 뜨면 <b>허용/페어링</b>을 눌러 주세요.</p>
           <button id="btnDump">① 기능 목록 읽기</button><span class="done">✓ 완료</span>
         </div></div>
 
         <div class="step" id="st2"><div class="num">2</div><div>
           <b>변화 기록 (30초)</b>
-          <p>버튼을 누른 뒤 30초 동안, <b>수신기 한 대만</b> 골라서 아래를 차례로 해 주세요. 하나 할 때마다 <b>2~3초씩 쉬어</b> 주세요.</p>
+          <p>버튼을 누른 뒤 30초 동안 <b>마이크(송신기)만</b> 만져 주세요. <b>수신기 버튼은 누르지 마세요</b> (블루투스가 꺼져요). 하나 할 때마다 <b>2~3초씩 쉬어</b> 주세요.</p>
           <ul class="chk">
-            <li>🔒 수신기 잠금 켜기 → 끄기</li>
-            <li>🔇 마이크 뮤트 켜기 → 끄기</li>
-            <li>🎚 게인 한 칸 올리기</li>
-            <li>🔊 AF OUT 한 칸 올리기</li>
-            <li>🎤 마이크에 대고 "아~" 하고 말하기</li>
+            <li>🎤 마이크에 대고 "아~" 하고 3초 말하기</li>
+            <li>🔇 마이크의 뮤트 스위치 켜기 → 끄기</li>
+            <li>⏻ 마이크 전원 끄기 → 5초 뒤 켜기</li>
           </ul>
           <button id="btnRec">② 변화 기록 30초</button><span class="done">✓ 완료</span>
           <div id="recBig" class="recbig hidden"></div>
@@ -540,7 +539,7 @@ async function dumpAll(){
         let desc = '';
         try { for (const d of await c.getDescriptors()) if (d.uuid.startsWith('00002901')) desc = new TextDecoder().decode(await d.readValue()); } catch {}
         let val = '';
-        if (c.properties.read){ try { const dv = await c.readValue(); val = `${toHex(dv)}  "${asc(dv)}"`; lastVals.set(c.uuid, toHex(dv)); } catch(e){ val = '(읽기 실패 ' + e.name + ')'; } }
+        if (c.properties.read){ try { const dv = await c.readValue(); val = `${toHex(dv)}  "${asc(dv)}"`; lastVals.set(c.uuid, toHex(dv)); } catch(e){ val = '(읽기 실패 ' + e.name + ': ' + e.message + ')'; } }
         const looksText = val && /"[^"]*[A-Za-z가-힣]{2,}[^"]*"$/.test(val);
         outAdd(`  특성 ${c.uuid} [${pr}]${desc ? ` 설명:"${desc}"` : ''}${val ? ' = ' + val : ''}${looksText ? '   ← 글자(이름 후보)' : ''}`);
       }
@@ -577,7 +576,7 @@ async function recordChanges(){
     const left = 30 - ((Date.now() - t0) / 1000 | 0);
     btn.textContent = `기록 중… ${left}초`;
     $('#recBig').classList.remove('hidden');
-    $('#recBig').textContent = `⏺ 기록 중 — 남은 시간 ${left}초\n지금 수신기에서 잠금·뮤트·게인·AF OUT을 바꿔 주세요`;
+    $('#recBig').textContent = `⏺ 기록 중 — 남은 시간 ${left}초\n마이크(송신기)만 만져 주세요 — 수신기 버튼은 누르지 마세요`;
     for (const r of rs) for (const c of r.chars.values()){
       if (!c.properties.read || c.properties.notify) continue;
       try { note(r, c, await c.readValue(), '읽기'); } catch {}

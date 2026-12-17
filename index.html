@@ -220,7 +220,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18k (이름 ✏️ 버튼)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18L (업데이트 칸 차단)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -391,12 +391,30 @@ const STD_SERVICES = [
   '0000fdce-0000-1000-8000-00805f9b34fb', // 0xFDCE: Bluetooth SIG가 SENNHEISER electronic에 부여한 회원 서비스 번호
   // EW-D EM 수신기(펌웨어 2.0.0)를 직접 읽어서 찾은 젠하이저 전용 서비스 (2026-12-17)
   '63332000-0000-482c-a712-af8716c1f4d2',
-  '63332001-0000-4367-a792-de28c4b501fa',
   '63332002-0000-4740-ad97-d2c49d28caa7',
   '63332003-0000-4f26-b80e-1df3f4ace12b', // 이름(-0002) 등 수신기 설정
-  '63332006-0000-4dbf-8382-e880a2fd17b5',
   '63332007-0000-4960-a2e2-6bdd7fede649', // 주파수(-0006), 대역 정보
 ];
+// ⛔ 안전장치 (2026-12-18): 모르는 칸에 값을 써 보다가 수신기가 '펌웨어 업데이트' 모드로 들어간 일이 있었음.
+//  - 업데이트/명령용으로 보이는 서비스(63332001, 63332006)는 아예 열지 않음
+//  - 아래 목록에 있는 칸에만 쓰기 허용. 나머지 칸은 읽기만 가능 (설정의 '값 찾기'에서도 쓰기 불가)
+const BLOCKED_SERVICES = ['63332001-', '63332006-'];
+const isBlockedService = u => BLOCKED_SERVICES.some(p => String(u).toLowerCase().startsWith(p));
+const WRITE_ALLOW = new Set([
+  '63332007-0009-4960-a2e2-6bdd7fede649', // 연결 시작 신호
+  '63332007-0006-4960-a2e2-6bdd7fede649', // 주파수
+  '63332003-0002-4f26-b80e-1df3f4ace12b', // 이름
+  '63332003-0001-4f26-b80e-1df3f4ace12b', // 이름 확정
+  '63332003-0003-4f26-b80e-1df3f4ace12b', // 게인
+  '63332003-0004-4f26-b80e-1df3f4ace12b', // AF OUT
+  '63332003-0006-4f26-b80e-1df3f4ace12b', // 뮤트락
+]);
+function guardChar(c){
+  if (WRITE_ALLOW.has(c.uuid)) return c;
+  const no = async () => { throw new Error('안전을 위해 쓰기를 막아 둔 칸이에요 (수신기 업데이트 등 위험)'); };
+  try { Object.defineProperties(c, { writeValue: { value: no }, writeValueWithResponse: { value: no }, writeValueWithoutResponse: { value: no }, _readOnly: { value: true } }); } catch {}
+  return c;
+}
 // EW-D EM(펌웨어 2.0.0)을 직접 읽고, 마이크 켜기/끄기·뮤트를 바꿔 가며 확인한 칸 (2026-12-17)
 //  - 63332003-0008: 상태 비트. 0x04 송신기 연결됨, 0x10 소리 꺼짐(뮤트·송신기 꺼짐), 0x20 수신기 버튼 조작 중
 //  - 63332003-0002: 수신기 이름 (글자, 예 "ODEN-1")
@@ -589,11 +607,11 @@ async function dumpAll(){
     let svcs = [];
     try { svcs = await r.server.getPrimaryServices(); } catch(e){ outAdd('서비스 목록 실패: ' + e.message); }
     if (!svcs.length) outAdd('열 수 있는 서비스가 없어요.');
-    for (const svc of svcs){
+    for (const svc of svcs.filter(x => !isBlockedService(x.uuid))){
       outAdd(`서비스 ${svc.uuid}`);
       let chars = []; try { chars = await svc.getCharacteristics(); } catch(e){ outAdd('  특성 목록 실패: ' + e.message); }
       for (const c of chars){
-        r.chars.set(c.uuid, c);
+        r.chars.set(c.uuid, guardChar(c));
         const pr = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => c.properties[k]).join(',');
         let desc = '';
         try { for (const d of await c.getDescriptors()) if (d.uuid.startsWith('00002901')) desc = new TextDecoder().decode(await d.readValue()); } catch {}
@@ -791,11 +809,12 @@ async function gattConnectInner(r, attempt){
   let svcs = [];
   try { svcs = await withTimeout(r.server.getPrimaryServices(), 20000); }
   catch {
-    for (const uuid of allServices()){ try { svcs.push(await r.server.getPrimaryService(uuid)); } catch {} }
+    for (const uuid of allServices().filter(u => !isBlockedService(u))){ try { svcs.push(await r.server.getPrimaryService(uuid)); } catch {} }
   }
+  svcs = svcs.filter(x => !isBlockedService(x.uuid));   // 업데이트/명령 서비스는 열지 않음
   for (const svc of svcs){
     let chars = []; try { chars = await withTimeout(svc.getCharacteristics(), 10000); } catch {}
-    for (const c of chars) r.chars.set(c.uuid, c);
+    for (const c of chars) r.chars.set(c.uuid, guardChar(c));
   }
   diag(`${r.label}: 서비스 ${svcs.length}개 (${svcs.map(x => x.uuid.slice(0, 8)).join(', ') || '없음'}), 특성 ${r.chars.size}개`);
   if (!svcs.length) diag(`${r.label}: 열 수 있는 서비스가 없어요 → 값이 "—"로 보여요. 진단 정보를 보내 주세요.`);
@@ -1316,15 +1335,15 @@ async function scanTree(){
   let svcs = [];
   try { svcs = await r.server.getPrimaryServices(); } catch(e){ tree.textContent = '서비스를 못 읽었어요: ' + e.message; return; }
   let html = '';
-  for (const s of svcs){
+  for (const s of svcs.filter(x => !isBlockedService(x.uuid))){
     html += `<div class="svc"><div class="uuid">서비스 ${esc(s.uuid)}</div>`;
     let chars = []; try { chars = await s.getCharacteristics(); } catch {}
     for (const c of chars){
-      r.chars.set(c.uuid, c);
+      r.chars.set(c.uuid, guardChar(c));
       const p = c.properties, props = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(' · ');
       html += `<div class="chr" data-u="${esc(c.uuid)}"><div><div class="uuid">${esc(c.uuid)}</div><div class="small muted">${props}</div></div>
         <div class="btns">${p.read?'<button data-a="read">읽기</button>':''}${(p.notify||p.indicate)?'<button data-a="sub">알림 받기</button>':''}
-        ${(p.write||p.writeWithoutResponse)?'<button data-a="write">쓰기</button>':''}<button data-a="map">항목 지정</button></div>
+        ${((p.write||p.writeWithoutResponse) && !c._readOnly)?'<button data-a="write">쓰기</button>':''}<button data-a="map">항목 지정</button></div>
         <div class="val"></div></div>`;
     }
     html += '</div>';
@@ -1352,6 +1371,7 @@ $('#exTree').addEventListener('click', async e => {
       await c.startNotifications(); b.textContent = '알림 중'; b.disabled = true;
     }
     if (b.dataset.a === 'write'){
+      if (c._readOnly){ log(`쓰기 막힘(${uuid.slice(0,8)}…): 안전을 위해 정해진 칸에만 쓸 수 있어요.`); return; }
       const h = prompt('보낼 값 (16진수, 예: 01 또는 0a 00)'); if (!h) return;
       if (!confirm(`정말 ${uuid}에 ${h} 를 보낼까요?\n잘못된 값을 보내면 수신기 설정이 바뀔 수 있어요.`)) return;
       const bytes = fromHex(h);

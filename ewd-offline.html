@@ -137,6 +137,8 @@ details.panel[open]>summary{margin-bottom:10px}
 details .panel{background:var(--panel-2)}
 #start{max-width:520px;margin:6vh auto 0}
 ul.help{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700}
+a.btnlink.primary{background:var(--amber);color:#1b1a17}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 </style>
 </head>
@@ -685,14 +687,35 @@ function renderCard(r){
   el.classList.toggle('alert', b != null && b <= lowThresh);
 }
 
+const APP_URL = 'https://invent9685.github.io/EWD-CONTROL/';
+const BLUEFY_STORE = 'https://apps.apple.com/app/id1492822055';
 function showNoBle(force){
-  if (PREVIEW){ $('#noBle').classList.remove('hidden'); $('#noBle').innerHTML = '<b>미리보기 링크</b>예요. 화면 구성과 <b>데모</b>는 여기서 볼 수 있지만, 실제 수신기 연결과 오프라인 저장은 설치 주소에서만 돼요.'; return; }
+  const box = $('#noBle');
+  if (PREVIEW){ box.classList.remove('hidden'); box.innerHTML = '<b>미리보기 링크</b>예요. 화면 구성과 <b>데모</b>는 여기서 볼 수 있지만, 실제 수신기 연결과 오프라인 저장은 설치 주소에서만 돼요.'; return; }
   if (hasBle && !force) return;
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('#noBle').classList.remove('hidden');
-  $('#noBle').innerHTML = ios
-    ? '이 브라우저(사파리 등)는 블루투스 연결을 지원하지 않아요. 아이폰·아이패드에서는 앱스토어의 <b>Bluefy</b> 브라우저로 이 주소를 열어 주세요. (데모는 지금도 볼 수 있어요)'
-    : '이 브라우저는 블루투스 연결을 지원하지 않아요. <b>Chrome</b> 또는 <b>Edge</b>로 열어 주세요. 주소가 <b>https://</b> 이거나 localhost 여야 해요.';
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const url = location.protocol.startsWith('http') ? location.href.split('#')[0] : APP_URL;
+  box.classList.remove('hidden');
+  if (ios){
+    box.innerHTML = `<b>아이폰·아이패드는 사파리와 크롬 모두 블루투스 연결이 안 돼요.</b>
+      (애플 규칙상 크롬도 사파리와 같은 엔진을 써요) <b>Bluefy</b> 앱으로 열어 주세요.
+      <ol style="margin:8px 0 10px;padding-left:20px;line-height:1.8">
+        <li>Bluefy 설치 (무료)</li><li>아래 "주소 복사"</li><li>Bluefy 주소창에 붙여넣기</li></ol>
+      <div class="row"><a class="btnlink primary" href="${BLUEFY_STORE}">Bluefy 설치</a><button id="btnCopyUrl">주소 복사</button></div>`;
+  } else if (android){
+    const intent = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    box.innerHTML = `이 브라우저는 블루투스 연결이 안 돼요. <b>크롬</b>으로 열어 주세요.
+      <div class="row" style="margin-top:8px"><a class="btnlink primary" href="${esc(intent)}">크롬으로 열기</a><button id="btnCopyUrl">주소 복사</button></div>`;
+  } else {
+    box.innerHTML = `이 브라우저는 블루투스 연결이 안 돼요. 컴퓨터에서는 <b>Chrome</b> 또는 <b>Edge</b>로 이 주소를 열어 주세요.
+      <div class="row" style="margin-top:8px"><button id="btnCopyUrl">주소 복사</button><span class="small mono">${esc(url)}</span></div>`;
+  }
+  $('#btnCopyUrl').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); say('주소를 복사했어요. 이제 ' + (ios ? 'Bluefy' : '크롬') + ' 주소창에 붙여넣으세요.'); }
+    catch { prompt('이 주소를 길게 눌러 복사하세요', url); }
+  };
 }
 
 function updateProfileNote(){

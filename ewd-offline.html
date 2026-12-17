@@ -77,6 +77,8 @@ main{padding:14px 16px}
 .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ok) 70%,var(--amber) 85%,var(--danger));width:0;transition:width .15s}
 .meters .v{font-family:var(--mono);text-align:right}
 
+.vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.vals .st3 b{font-family:var(--mono);font-size:18px}
 .states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .st3{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;background:var(--panel-2)}
 .st3 small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
@@ -250,6 +252,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
           <option value="batteryTime">배터리 남은 시간(분)</option>
           <option value="frequency">주파수</option>
           <option value="rf">RF 레벨</option>
+          <option value="gain">게인(dB)</option>
+          <option value="afOut">AF OUT(dB)</option>
           <option value="af">AF(오디오) 레벨</option>
           <option value="lock">수신기 잠금 상태 (읽기+쓰기)</option>
           <option value="txLock">송신기 잠금 상태</option>
@@ -309,7 +313,7 @@ const DEFAULT_PROFILE = {
     battery: { char: '00002a19-0000-1000-8000-00805f9b34fb', type: 'u8', offset: 0, scale: 1, add: 0 },
   },
 };
-const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
+const FIELD_LABEL = { battery:'배터리', batteryTime:'남은 시간', frequency:'주파수', rf:'RF', af:'AF', lock:'수신기 잠금', gain:'게인', afOut:'AF OUT', txLock:'송신기 잠금', mute:'뮤트', link:'송신기 연결', name:'이름' };
 
 let profile = load(LS.profile, DEFAULT_PROFILE);
 let extraServices = load(LS.svc, []);
@@ -559,7 +563,7 @@ function addDemo(){
     const id = 'demo-' + i;
     if (receivers.has(id)) return;
     receivers.set(id, { id, label: n, demo: true, connected: true, chars: new Map(),
-      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, txLock: i < 2, mute: i === 2, link: i !== 3 } });
+      v: { battery: [92, 61, 34, 14][i], frequency: fq, lock: i !== 3, txLock: i < 2, gain: [6, 9, 3, 0][i], afOut: [0, -6, 6, 0][i], mute: i === 2, link: i !== 3 } });
   });
   render(); refreshExDevices();
 }
@@ -603,6 +607,10 @@ function cardEl(r){
     <div class="meters">
       <b>AF</b><div class="meter"><i class="af"></i></div><span class="v afv"></span>
       <b>RF</b><div class="meter"><i class="rf"></i></div><span class="v rfv"></span>
+    </div>
+    <div class="vals">
+      <div class="st3 vGain"><small>게인</small><b></b></div>
+      <div class="st3 vOut"><small>AF OUT</small><b></b></div>
     </div>
     <div class="states">
       <div class="st3 sMute"><small>마이크</small><b></b></div>
@@ -661,6 +669,9 @@ function renderCard(r){
   el.querySelector('.time').textContent = t == null ? '' : t < 60 ? `약 ${Math.round(t)}분` : `약 ${Math.floor(t/60)}시간 ${String(Math.round(t%60)).padStart(2,'0')}분`;
 
   const lk = v.lock;
+  const db = x => x == null || isNaN(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x * 10) / 10)} dB`;
+  el.querySelector('.vGain b').textContent = db(v.gain);
+  el.querySelector('.vOut b').textContent = db(v.afOut);
   const box = (sel, val, onTxt, offTxt, onCls, offCls) => {
     const e = el.querySelector(sel);
     e.className = 'st3 ' + sel.slice(1) + (val === true ? ' ' + onCls : val === false ? ' ' + offCls : '');

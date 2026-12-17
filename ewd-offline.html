@@ -699,11 +699,15 @@ function showNoBle(force){
   const url = location.protocol.startsWith('http') ? location.href.split('#')[0] : APP_URL;
   box.classList.remove('hidden');
   if (ios){
-    box.innerHTML = `<b>아이폰·아이패드는 사파리와 크롬 모두 블루투스 연결이 안 돼요.</b>
-      (애플 규칙상 크롬도 사파리와 같은 엔진을 써요) <b>Bluefy</b> 앱으로 열어 주세요.
-      <ol style="margin:8px 0 10px;padding-left:20px;line-height:1.8">
-        <li>Bluefy 설치 (무료)</li><li>아래 "주소 복사"</li><li>Bluefy 주소창에 붙여넣기</li></ol>
-      <div class="row"><a class="btnlink primary" href="${BLUEFY_STORE}">Bluefy 설치</a><button id="btnCopyUrl">주소 복사</button></div>`;
+    const bluefy = 'bluefy://open?url=' + encodeURIComponent(url);
+    box.innerHTML = `<b>아이폰·아이패드는 사파리·크롬에서 블루투스 연결이 안 돼요.</b> Bluefy 앱으로 열어 주세요.
+      <a id="btnBluefy" class="btnlink primary bigscan" style="margin-top:10px" href="${esc(bluefy)}">📲 Bluefy 앱으로 열기</a>
+      <div class="row small"><span class="muted">안 열리면</span><a class="btnlink" style="min-height:36px;padding:4px 10px;border:1px solid var(--line);color:var(--text)" href="${BLUEFY_STORE}">Bluefy 설치</a><button id="btnCopyUrl" style="min-height:36px;padding:4px 10px">주소 복사</button></div>`;
+    $('#btnPick').classList.add('hidden'); document.querySelector('#start .hint').classList.add('hidden');
+    $('#btnBluefy').addEventListener('click', () => {
+      // 앱이 없어서 그대로 남아 있으면 설치 안내
+      setTimeout(() => { if (document.visibilityState === 'visible') say('Bluefy가 열리지 않았다면 먼저 설치해 주세요. 설치 후 다시 "Bluefy 앱으로 열기"를 누르면 돼요.'); }, 2000);
+    });
   } else if (android){
     const intent = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
     box.innerHTML = `이 브라우저는 블루투스 연결이 안 돼요. <b>크롬</b>으로 열어 주세요.

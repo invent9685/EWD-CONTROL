@@ -86,6 +86,7 @@ main{padding:14px 16px}
 .adj button:disabled{opacity:.4}
 .freq{cursor:pointer}.freq.edit{outline:2px solid var(--amber);border-radius:8px}
 .freqhint{font-size:11px;color:var(--muted);margin-top:-6px}
+.chip.band{background:var(--amber);color:#1b1a17;border-color:var(--amber);font-weight:700}
 .chrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
 .chrow small{color:var(--muted);font-size:12px}
 .chrow select{min-height:40px;font-size:15px;font-weight:700;width:100%}
@@ -215,7 +216,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18g (젠하이저 공식 채널표)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18h (대역 표시)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -1069,7 +1070,7 @@ function cardEl(r){
   el = document.createElement('div');
   el.className = 'card'; el.dataset.id = r.id;
   el.innerHTML = `
-    <div class="top"><span class="dot"></span><span class="name"></span><span class="chip st"></span></div>
+    <div class="top"><span class="dot"></span><span class="name"></span><span class="chip band hidden"></span><span class="chip st"></span></div>
     <div class="freq" title="눌러서 주파수 바꾸기"></div>
     <div class="freqhint"></div>
     <div class="chrow"><small>채널</small><select class="chSel"></select></div>
@@ -1205,6 +1206,9 @@ function renderCard(r){
   box('.sTx', r.connected ? (v.link == null ? null : !v.link) : null, '❌ 없음', '📶 연결', 'red', 'green');
   el.querySelector('.freqhint').textContent = r.band ? `${r.band.name ? r.band.name + ' · ' : ''}${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
   renderChannel(r, el);
+  const bc = el.querySelector('.band'), bn = r.band?.name || factoryFor(r)?.name;
+  bc.classList.toggle('hidden', !bn); bc.textContent = bn ? bn + ' 대역' : '';
+  bc.title = r.band ? `${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz` : '';
   for (const [sel, k] of [['.vGain', 'gain'], ['.vOut', 'afOut']]){
     const lim = STEP[k], x = v[k];
     el.querySelector(sel + ' .dn').disabled = r.busy || x == null || x <= lim.min;

@@ -205,7 +205,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
     <div class="panel">
       <h2>채널 목록</h2>
-      <p class="small muted" style="margin-top:0">한 줄에 하나씩 <b>채널 이름</b>과 <b>주파수(MHz)</b>를 적으세요. 예: <code>CH1 929.800</code><br>카드의 <b>채널</b>에서 고르면 그 주파수로 바뀌어요.</p>
+      <p class="small muted" style="margin-top:0">한 줄에 하나씩 <b>채널 이름</b>과 <b>주파수(MHz)</b>를 적으세요. 예: <code>1 925.600</code><br>여러 대역을 섞어 적어도 돼요. 각 수신기에는 <b>그 수신기 대역 안의 채널만</b> 보여요.</p>
       <textarea id="chText" rows="6" placeholder="CH1 929.800&#10;CH2 931.250"></textarea>
       <div class="row" style="margin-top:8px"><button id="btnChSave" class="primary">채널 목록 저장</button><span id="chMsg" class="small muted"></span></div>
     </div>
@@ -214,7 +214,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18e (채널 목록)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18f (대역별 채널)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -800,11 +800,12 @@ async function sessionStart(r){
     const rd = async u => (await r.chars.get(u).readValue()).getUint32(0, true);
     r.band = { start: await rd(BAND.start), step: await rd(BAND.step), count: await rd(BAND.count) };
     if (!r.band.step || !r.band.count) r.band = null;
+    else try { r.band.name = new TextDecoder().decode(await r.chars.get(BAND.name).readValue()).replace(/\0+$/, '').trim(); } catch {}
   } catch { r.band = null; }
 }
 
 /* ------------------- 게인 · AF OUT · 주파수 바꾸기 ------------------- */
-const BAND = { start: '63332007-0003-4960-a2e2-6bdd7fede649', step: '63332007-0004-4960-a2e2-6bdd7fede649', count: '63332007-0005-4960-a2e2-6bdd7fede649' };
+const BAND = { name: '63332007-0001-4960-a2e2-6bdd7fede649', start: '63332007-0003-4960-a2e2-6bdd7fede649', step: '63332007-0004-4960-a2e2-6bdd7fede649', count: '63332007-0005-4960-a2e2-6bdd7fede649' };
 const FREQ_CHAR = '63332007-0006-4960-a2e2-6bdd7fede649';
 // 한 번 누를 때 바뀌는 양 (공식 앱 기록: 게인 3→6, AF OUT 0→6). 범위는 EW-D 설명서 기준으로 제한
 const STEP = { gain: { step: 3, min: -3, max: 42 }, afOut: { step: 6, min: -24, max: 18 } };
@@ -848,12 +849,14 @@ function parseChannels(t){
 }
 function renderChannel(r, el){
   const sel = el.querySelector('.chSel'), row = el.querySelector('.chrow');
-  row.classList.toggle('hidden', !channels.length);
-  if (!channels.length) return;
+  const b = r.band, inBand = c => !b || (Math.round(c.mhz * 1e6) >= b.start && Math.round(c.mhz * 1e6) <= b.start + b.step * (b.count - 1));
+  const mine = channels.map((c, i) => ({ ...c, i })).filter(inBand);
+  row.classList.toggle('hidden', !mine.length);
+  if (!mine.length) return;
   const cur = channels.findIndex(c => sameMHz(c.mhz, r.v.frequency));
   const used = mhz => [...receivers.values()].filter(o => o !== r && o.connected && sameMHz(o.v.frequency, mhz)).map(displayName);
   const html = (cur < 0 ? `<option value="-1">${r.v.frequency == null ? '—' : '직접 입력한 주파수'}</option>` : '') +
-    channels.map((c, i) => { const u = used(c.mhz); return `<option value="${i}">${esc(c.name)} · ${c.mhz.toFixed(3)}${u.length ? ' (사용 중: ' + esc(u.join(', ')) + ')' : ''}</option>`; }).join('');
+    mine.map(c => { const i = c.i, u = used(c.mhz); return `<option value="${i}">${esc(c.name)} · ${c.mhz.toFixed(3)}${u.length ? ' (사용 중: ' + esc(u.join(', ')) + ')' : ''}</option>`; }).join('');
   if (sel.dataset.html !== html){ sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = String(cur);
   sel.disabled = !r.connected || r.v.frequency == null;
@@ -1170,7 +1173,7 @@ function renderCard(r){
   box('.sMute', r.connected && v.link !== false ? v.mute : null, '🔇 뮤트', '🎤 켜짐', 'red', 'green');
   box('.sRx', lk, '🔒 켜짐', '🔓 꺼짐', 'red', 'green');
   box('.sTx', r.connected ? (v.link == null ? null : !v.link) : null, '❌ 없음', '📶 연결', 'red', 'green');
-  el.querySelector('.freqhint').textContent = r.band ? `${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
+  el.querySelector('.freqhint').textContent = r.band ? `${r.band.name ? r.band.name + ' · ' : ''}${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
   renderChannel(r, el);
   for (const [sel, k] of [['.vGain', 'gain'], ['.vOut', 'afOut']]){
     const lim = STEP[k], x = v[k];

@@ -174,9 +174,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div id="knownList"></div>
       <label class="small"><input type="checkbox" id="autoConn"> 자동 연결 (앱을 열 때 · 연결이 끊겼을 때)</label>
       <p id="autoSupport" class="small muted" style="margin:0 0 8px"></p>
-      <label class="f">찾을 때 이름으로 거르기 (비우면 모든 기기)
-        <input id="scanPrefix" placeholder="예) EW-D" autocomplete="off">
-      </label>
+      <label class="small"><input type="checkbox" id="onlyEwd"> EW-D 기기만 추가 (이름이 EW-D / EWD로 시작하는 기기만 보여요)</label>
     </div>
 
     <div class="panel">
@@ -192,7 +190,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         <li>수신기 전원이 켜져 있는지, 너무 멀지 않은지 확인하세요.</li>
         <li><b>Smart Assist 앱이나 다른 폰·태블릿이 이미 연결</b>돼 있으면 안 보여요. 그 앱을 완전히 꺼 주세요.</li>
         <li>수신기 메뉴에서 블루투스가 꺼져 있지 않은지 확인하세요.</li>
-        <li>위의 이름 거르기를 비우면 주변 모든 기기가 보여요.</li>
+        <li>목록이 비어 있으면 수신기 이름이 EW-D로 시작하지 않을 수 있어요. 위의 "EW-D 기기만 추가"를 끄고 다시 찾아보세요.</li>
         <li>아이패드·아이폰은 <b>Bluefy</b>, 컴퓨터·안드로이드는 <b>Chrome/Edge</b>에서만 돼요.</li>
       </ul>
     </details>
@@ -303,7 +301,7 @@ const $ = s => document.querySelector(s);
 const PREVIEW = !!window.EWD_PREVIEW; // claude.ai 미리보기 링크(블루투스·오프라인 불가)
 let toastT;
 function say(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4500); }
-const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.prefix.v1', names: 'ewd.names.v1', low: 'ewd.low.v1', known: 'ewd.known.v1', auto: 'ewd.auto.v1' };
+const LS = { profile: 'ewd.profile.v1', svc: 'ewd.services.v1', prefix: 'ewd.prefix.v1', names: 'ewd.names.v1', low: 'ewd.low.v1', onlyEwd: 'ewd.onlyEwd.v1', known: 'ewd.known.v1', auto: 'ewd.auto.v1' };
 
 const STD_SERVICES = [
   '0000180f-0000-1000-8000-00805f9b34fb', // Battery Service (표준)
@@ -377,18 +375,26 @@ function bleBlocked(){
   return false;
 }
 
+/* EW-D 기기만: 선택 창은 이름 앞부분으로만 거를 수 있어서 흔한 표기를 모두 넣고, 고른 뒤 한 번 더 확인 */
+const EWD_PREFIXES = ['EW-D', 'EWD', 'EW D', 'EW_D', 'Ew-D', 'Ewd', 'EwD', 'ew-d', 'ewd'];
+const isEwd = name => /^\s*ew[\s_-]?d/i.test(name || '');
+const onlyEwd = () => load(LS.onlyEwd, true);
+const allowed = k => !onlyEwd() || isEwd(k.name);
+
 /** 브라우저 기기 선택 창으로 스캔 → 고른 기기 연결 */
 async function pickDevice(exactName){
   if (bleBlocked()) return;
-  const prefix = $('#scanPrefix').value.trim();
-  save(LS.prefix, prefix);
-  const filters = exactName ? [{ name: exactName }] : prefix ? [{ namePrefix: prefix }] : null;
+  const filters = exactName ? [{ name: exactName }] : onlyEwd() ? EWD_PREFIXES.map(namePrefix => ({ namePrefix })) : null;
   const opts = filters ? { filters, optionalServices: allServices() } : { acceptAllDevices: true, optionalServices: allServices() };
   let device;
   try { device = await navigator.bluetooth.requestDevice(opts); }
   catch(e){
     if (e.name === 'NotFoundError') return; // 사용자가 창을 닫음
     say('스캔을 열지 못했어요: ' + e.message); return;
+  }
+  if (onlyEwd() && !isEwd(device.name)){
+    say(`"${device.name || '이름 없는 기기'}"는 EW-D 기기가 아니라서 추가하지 않았어요.\n다른 기기도 쓰려면 ⚙ 설정에서 "EW-D 기기만 추가"를 꺼 주세요.`);
+    return;
   }
   await connectDevice(device);
 }
@@ -467,7 +473,7 @@ const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000 | 0; ret
 function renderKnown(){
   const near = k => k.seen && Date.now() - k.seen < 15000;
   // 메인 화면: 연결 안 된 저장 수신기를 큰 버튼으로
-  const quick = known.filter(k => !receivers.get(k.id)?.connected);
+  const quick = known.filter(k => allowed(k) && !receivers.get(k.id)?.connected);
   $('#quickList').innerHTML = quick.length ? '<p class="small muted" style="margin:0 0 4px">전에 연결한 수신기</p>' + quick.map(k => {
     const r = receivers.get(k.id);
     return `<button class="quick" data-id="${esc(k.id)}"${r?.connecting ? ' disabled' : ''}><span>${r?.connecting ? '<span class="spin"></span>' : '↻ '}${esc(customNames[k.id] || k.name)}</span><small>${r?.connecting ? '연결 중…' : near(k) ? '근처에 있음' : '눌러서 연결'}</small></button>`;
@@ -535,7 +541,7 @@ async function autoConnectAll(announce){
   autoBusy = true;
   try{
     await loadSysDevices();
-    const targets = known.map(k => sysDevices.get(k.id))
+    const targets = known.filter(allowed).map(k => sysDevices.get(k.id))
       .filter(d => d && !receivers.get(d.id)?.connected && !receivers.get(d.id)?.connecting && !receivers.get(d.id)?.retrying);
     if (!targets.length) return;
     if (announce) setAutoMsg(`저장된 수신기 ${targets.length}대에 자동 연결 중…`);
@@ -884,7 +890,6 @@ $('#mapDlg').addEventListener('close', async () => {
 /* ---------------------------- 설정 ---------------------------- */
 function fillSettings(){
   $('#svcList').value = extraServices.join('\n');
-  $('#scanPrefix').value = load(LS.prefix, '');
   $('#profileJson').value = JSON.stringify(profile, null, 2);
 }
 $('#btnSaveProfile').onclick = () => {
@@ -943,7 +948,8 @@ $('#lowThresh').value = String(lowThresh);
 $('#lowThresh').onchange = e => { lowThresh = +e.target.value; save(LS.low, lowThresh); receivers.forEach(r => renderCard(r)); };
 
 $('#btnPick').onclick = () => pickDevice();
-$('#scanPrefix').onchange = e => save(LS.prefix, e.target.value.trim());
+$('#onlyEwd').checked = onlyEwd();
+$('#onlyEwd').onchange = e => { save(LS.onlyEwd, e.target.checked); renderKnown(); };
 $('#autoConn').checked = load(LS.auto, true);
 $('#autoConn').onchange = e => { save(LS.auto, e.target.checked); if (e.target.checked) autoConnectAll(false); };
 showNoBle(); fillSettings(); updateProfileNote(); render(); refreshExDevices(); renderKnown();

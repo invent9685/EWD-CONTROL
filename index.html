@@ -85,6 +85,8 @@ main{padding:14px 16px}
 .adj button:disabled{opacity:.4}
 .freq{cursor:pointer}.freq.edit{outline:2px solid var(--amber);border-radius:8px}
 .freqhint{font-size:11px;color:var(--muted);margin-top:-6px}
+.pairhint{font-size:12.5px;line-height:1.45;background:rgba(255,170,0,.12);border:1px solid rgba(255,170,0,.45);border-radius:10px;padding:8px 10px}
+.pairhint b{color:var(--warn,#ffb020)}
 .chip.band{background:var(--amber);color:#1b1a17;border-color:var(--amber);font-weight:700}
 .chrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
 .chrow small{color:var(--muted);font-size:12px}
@@ -215,7 +217,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="row"><label class="small">배터리 경고&nbsp;<select id="lowThresh"><option>10</option><option selected>20</option><option>30</option><option>40</option></select>&nbsp;% 이하</label></div>
       <div class="row"><button id="btnDemo">데모 화면 보기</button></div>
       <div class="row small">오프라인: <span id="offChip">확인 중…</span></div>
-      <div class="row small muted" id="appVer">앱 버전: 2026-12-18h (대역 표시)</div>
+      <div class="row small muted" id="appVer">앱 버전: 2026-12-18i (연결 정리 안내)</div>
     </div>
 
     <details class="panel" id="diagPanel">
@@ -768,6 +770,15 @@ $('#knownList').addEventListener('click', async e => {
 });
 
 async function gattConnect(r, attempt = 1){
+  try { await gattConnectInner(r, attempt); r.failCount = 0; }
+  catch(e){
+    r.failCount = (r.failCount || 0) + 1; r.lastErr = `${e.name}: ${e.message}`;
+    diag(`${r.label}: 연결 실패 ${r.failCount}번 (${r.lastErr})`);
+    if (r.failCount === 2) say(`${displayName(r)}: 연결이 계속 안 돼요. 카드의 안내를 봐 주세요.`);
+    renderCard(r); throw e;
+  }
+}
+async function gattConnectInner(r, attempt){
   diag(`${r.label}: 연결 시도${attempt > 1 ? ` (${attempt}번째)` : ''}…`);
   r.server = await withTimeout(r.device.gatt.connect(), 15000);   // 시간 제한은 '연결'에만
   r.connected = true;
@@ -926,6 +937,19 @@ async function setFrequency(r, mhz, chName){
   renderCard(r);
 }
 
+/** 연결이 계속 실패할 때: 기기 페어링 정보가 어긋난 경우가 대부분 (수신기는 한 기기만 기억함) */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_MAC = !IS_IOS && /Mac/.test(navigator.platform || navigator.userAgent);
+function pairHintHtml(r){
+  const nm = esc(r.device?.name || r.label);
+  const how = IS_MAC
+    ? `맥 바탕화면의 <b>'EW-D 연결 정리'</b>를 더블클릭 → 잠시 뒤 자동으로 다시 붙어요 (안 붙으면 위 <b>+ 수신기</b>로 ${nm} 선택)`
+    : IS_IOS
+    ? `설정 › Bluetooth › <b>${nm}</b> 옆 ⓘ › <b>이 기기 지우기</b> → 이 앱에서 다시 연결`
+    : `블루투스 설정에서 <b>${nm}</b> 삭제(페어링 해제) → 이 앱에서 다시 연결`;
+  return `⚠️ 연결이 계속 안 돼요. 다른 기기(아이패드·공식 앱)와 연결했거나 수신기 메뉴를 쓰면 이 기기의 페어링이 풀려요.<br>${how}`;
+}
+
 /** 연결이 끊기면 다시 붙을 때까지 재시도 (자동 연결이 꺼져 있으면 5번까지만) */
 async function tryReconnect(r){
   if (r.retrying) return;
@@ -1070,6 +1094,7 @@ function cardEl(r){
   el.className = 'card'; el.dataset.id = r.id;
   el.innerHTML = `
     <div class="top"><span class="dot"></span><span class="name"></span><span class="chip band hidden"></span><span class="chip st"></span></div>
+    <div class="pairhint hidden"></div>
     <div class="freq" title="눌러서 주파수 바꾸기"></div>
     <div class="freqhint"></div>
     <div class="chrow"><small>채널</small><select class="chSel"></select></div>
@@ -1203,6 +1228,9 @@ function renderCard(r){
   box('.sMute', r.connected && v.link !== false ? v.mute : null, '🔇 뮤트', '🎤 켜짐', 'red', 'green');
   box('.sRx', lk, '🔒 켜짐', '🔓 꺼짐', 'red', 'green');
   box('.sTx', r.connected ? (v.link == null ? null : !v.link) : null, '❌ 없음', '📶 연결', 'red', 'green');
+  const ph = el.querySelector('.pairhint'), showPh = !r.connected && !r.demo && (r.failCount || 0) >= 2;
+  ph.classList.toggle('hidden', !showPh);
+  if (showPh) ph.innerHTML = pairHintHtml(r);
   el.querySelector('.freqhint').textContent = r.band ? `${r.band.name ? r.band.name + ' · ' : ''}${(r.band.start/1e6).toFixed(3)}–${((r.band.start + r.band.step*(r.band.count-1))/1e6).toFixed(3)} MHz · ${r.band.step/1000} kHz 간격 · 눌러서 변경` : '';
   renderChannel(r, el);
   const bc = el.querySelector('.band'), bn = r.band?.name || factoryFor(r)?.name;
